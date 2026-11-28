@@ -110,7 +110,7 @@ export default function TranslatePage() {
   const shownFrom = from === 'auto' && heard ? `${t('tr.auto')} · ${NAME[heard]}` : null;
 
   return (
-    <Page title={t('tr.title')} subtitle={t('tr.sub')}>
+    <Page title={t('trn.title')} subtitle={t('tr.sub')}>
       <div className="mx-auto max-w-2xl space-y-3">
         <div className="flex items-center gap-2">
           <select className={sel} value={from} onChange={(e) => { setFrom(e.target.value as L | 'auto'); setHeard(null); }} aria-label={t('tr.from')}>

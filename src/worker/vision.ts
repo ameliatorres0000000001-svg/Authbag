@@ -1486,3 +1486,61 @@ export async function transcribeSpeech(env: Env, audio: { data: ArrayBuffer; mim
   const lang = (TR_LANGS as string[]).includes(o?.lang) ? (o.lang as TrLang) : hint ?? 'km';
   return { lang, text };
 }
+
+/**
+ * Authenticity Structure Intelligence: the model reports evidence per feature for eight skills. It never gives a verdict: the app computes it
+ * from the evidence statuses (src/shared/asi.ts). Blur is "not_visible", never a defect.
+ */
+export async function analyzeStructure(env: Env, ctx: {
+  brand: string; model: string | null; lang: 'km' | 'en';
+  photos: { step: string; image: VisionImage }[];
+  refs: { step: string; image: VisionImage; model: string | null }[];
+  record: { id: string; version: number; label: string; specs: Record<string, string>; reliability: string; source: string | null } | null;
+  knowledge: string[]; skills: string[];
+}): Promise<string> {
+  const images: VisionImage[] = [];
+  const lines: string[] = [];
+  for (const p of ctx.photos) { images.push(p.image); lines.push(`Image ${images.length}: CUSTOMER photo · step "${p.step}"`); }
+  for (const r of ctx.refs) { images.push(r.image); lines.push(`Image ${images.length}: REFERENCE photo of the exact same model${r.model ? ` (${r.model})` : ''} · step "${r.step}" · cite it as reference_source "ref_photo:${r.step}"`); }
+  const sources = [...new Set(ctx.refs.map((r) => `ref_photo:${r.step}`)), ...(ctx.record ? [`record:${ctx.record.id}`] : []), 'brand_standard'];
+  const out = ctx.lang === 'km' ? 'natural Khmer a seller understands at once (keep brand names, codes and numbers exactly as written)' : 'plain English';
+  const system =
+    'You are the evidence extractor of Authenticity Structure Intelligence (ASI) for HENGZ AUTHENTIC. You study the construction, geometry, materials, craftsmanship, hardware, branding, ' +
+    'identifiers and production-era consistency of ONE handbag from the CUSTOMER photos and compare each feature with the closest verified reference. ' +
+    'You do NOT decide whether the bag is authentic: the app computes that from your evidence. Never write the words authentic, genuine, real, fake, counterfeit or replica. ' +
+    'IMAGE QUALITY IS NOT EVIDENCE. A blurry, dark, small or badly angled photo is NOT a defect and a sharp photo is NOT proof. If a feature cannot be seen well enough, its status is "not_visible" ' +
+    '(or "insufficient_evidence" when it is seen but the reference or the angle does not allow a comparison); never invent a detail the photo hides, and never read glare, shadow, compression or angle as a material defect. ' +
+    'Reference photos are always the exact same brand and model; compare ONLY with them, with the reference record below, and otherwise with the brand\'s own standard (reference_source "brand_standard"). ' +
+    'Never compare a vintage bag with a modern standard; if the era is unknown say so and use "insufficient_evidence" for era-dependent features. Never invent manufacturer specifications. ' +
+    `${BRAND_FORENSICS} ` +
+    'Report the features under these eight skills: ' +
+    '"structure" (silhouette, proportions, width/height/depth, base and side geometry, handle and strap attachment positions, panel alignment); ' +
+    '"material" (leather grain, canvas weave and coating, suede/nubuck/lining, edge paint, compatibility with the model and era); ' +
+    '"stitching" (spacing, direction, consistency, tension, thread, seam alignment, reinforcement, edge finishing; NO universal stitch-count rules: only a count the reference shows for this model); ' +
+    '"hardware" (zippers, buckles, clasps, metal parts: shape, finish, engraving geometry, font and alignment, assembly, consistency with the model and era); ' +
+    '"logo" (font geometry, letter proportions and spacing, alignment, placement, stamp depth, brand-specific typography variations); ' +
+    '"identifier" (serial / date code, production labels, interior tags, microchip where applicable: check the FORMAT against the model and era; a matching code never proves anything, copied codes exist); ' +
+    '"interior" (pocket placement and size, lining construction, interior stitching, how parts are attached inside); ' +
+    '"era" (brand, model, size, material and production period together, regional or factory variations only when the references show them, historical manufacturing changes, repairs and replaced parts). ' +
+    'For each feature give: skill, feature (short name), status ("consistent" with the reference, "inconsistent" = a real deviation from it, "not_visible", "insufficient_evidence", "not_applicable"), ' +
+    'confidence 0..1 in THAT observation, observed (what you actually see), expected (what the reference shows), result (the comparison in one line), reasoning (why it is consistent or inconsistent), ' +
+    `reference_source (exactly one of: ${sources.join(' | ')}; null only for not_visible / not_applicable), next_inspection (the one photo or check that would materially improve it, or null), ` +
+    'repair_suspected (true when the part looks repaired, re-glued, re-dyed or replaced: a difference there is not a contradiction). ' +
+    '"inconsistent" needs a visible, specific, referenced deviation seen with high confidence; doubt is "insufficient_evidence", not "inconsistent". ' +
+    'Ask for extra photos only when they would really change the analysis. Also rate each CUSTOMER photo: "clear", "soft" or "unclear", with a short note on what to change when retaking. ' +
+    `Write all text in ${out}. Reply with JSON only: {"summary":"2 short sentences on what was and was not visible","photos":[{"image":1,"quality":"clear|soft|unclear","note":"…"}],` +
+    '"components":[{"skill":"…","feature":"…","status":"…","confidence":0..1,"observed":"…","expected":"…","result":"…","reasoning":"…","reference_source":"…","next_inspection":"…"|null,"repair_suspected":false}]} ' +
+    '— "image" is the Image number of a CUSTOMER photo.';
+  const rec = ctx.record
+    ? `Verified reference record ${ctx.record.id} (version ${ctx.record.version}, source reliability: ${ctx.record.reliability}${ctx.record.source ? `, ${ctx.record.source}` : ''}) for ${ctx.record.label}:\n` +
+      Object.entries(ctx.record.specs).map(([k, v]) => `- ${k}: ${v}`).join('\n')
+    : '';
+  const user = [
+    `Brand: ${ctx.brand}${ctx.model ? ` · Model: ${ctx.model}` : ' · Model: not given (do not assume one)'}`,
+    ...lines,
+    rec,
+    ctx.skills.length ? `Shop knowledge approved by staff (checkpoints):\n- ${ctx.skills.join('\n- ')}` : '',
+    ctx.knowledge.length ? `What HENGZ experts teach for this brand / model:\n- ${ctx.knowledge.slice(0, 14).join('\n- ')}` : '',
+  ].filter(Boolean).join('\n');
+  return callVision(env, system, images, user, 16000, reviewEffort(env), reviewModel(env) ?? undefined);
+}

@@ -8,7 +8,7 @@ import {
 } from './lib.ts';
 import { resolveTemplates, runEvaluation } from './evaluate.ts';
 import { secretPresent, testProvider, type ProviderConfig } from './providers.ts';
-import { assessVerification, reviewModel, providerChain, testAi, testWebSearch, anthropicKeyKind, bedrockRegion, gatewayUrl, OUT_LANGS, type OutLang, translatePoints, writeModelGuide, suggestModelForPhoto, aiConfigured, aiModel, aiProvider, analyzeDateCodeAppearance, findPhotoRegions, identifyStyleCode, explainDifferences, suggestFocusRegions, suggestObservations, suggestTeachingPoints, chatAssistant, type ShopPaint, draftCareLesson, draftSkill, findTiktokSellers, draftOutreach, translateInbound, transcribeStaffKhmer, translateText, transcribeSpeech, TR_LANGS, type TrLang, translateOutbound, transcribeInbound, toChatLang, CHAT_LANGS, type ChatLang, paintMethod, repairAdvice, identifyLeather, workspaceAnswer, readPaintTube, researchPaintProduct, identifyBag, researchMarket, guidePoints } from './vision.ts';
+import { assessVerification, reviewModel, providerChain, testAi, testWebSearch, anthropicKeyKind, bedrockRegion, gatewayUrl, OUT_LANGS, type OutLang, translatePoints, writeModelGuide, suggestModelForPhoto, aiConfigured, aiModel, aiProvider, analyzeDateCodeAppearance, findPhotoRegions, identifyStyleCode, explainDifferences, suggestFocusRegions, suggestObservations, suggestTeachingPoints, chatAssistant, type ShopPaint, draftCareLesson, draftSkill, findTiktokSellers, draftOutreach, translateInbound, transcribeStaffKhmer, translateText, transcribeSpeech, TR_LANGS, type TrLang, translateOutbound, transcribeInbound, toChatLang, CHAT_LANGS, type ChatLang, paintMethod, repairAdvice, identifyLeather, workspaceAnswer, readPaintTube, researchPaintProduct, identifyBag, researchMarket, guidePoints, analyzeStructure } from './vision.ts';
 import { checkMeasurement, checkQuick, colourDiff, deltaE2000, labToHex, matchLevel, measuredLab, quickLab } from '../shared/color.ts';
 import { isValidRect } from '../shared/marks.ts';
 import { notifyStaff, notifyUser, vapidKeys } from './push.ts';
@@ -20,7 +20,8 @@ import { asFeature } from './usage.ts';
 import { LEATHERS, LEATHER_KEYS, isLeather } from '../shared/leathers.ts';
 import { evidenceFor, handleFromInput, profileUrl } from '../shared/leads.ts';
 import { STEP_ICONS, UI_VOICE_KEYS } from '../shared/voiceKeys.ts';
-import { customerPrecheck, parseAiReview, trackRecord } from '../shared/aiReview.ts';
+import { customerPrecheck, noVerdict, noVerdictKm, parseAiReview, trackRecord } from '../shared/aiReview.ts';
+import { ENGINE_VERSION, decideAsi, parseAsi, type ReferenceKind } from '../shared/asi.ts';
 import { GUIDE_VERSION, guideFor, isCurrentGuide } from '../shared/pointGuide.ts';
 import { dealerGuideText } from '../shared/dealerGuide.ts';
 import { lineAudio, lineDisplayName, lineMessagingConfigured, linePush, parseLineEvents, verifyLineSignature } from './line.ts';
@@ -2059,6 +2060,130 @@ app.post('/api/verify/:id/ai-review', need(STAFF), async (c) => {
   const res = await runAiReview(c.env, c.req.param('id'));
   if (!res.ok) return c.json({ error: 'ai_failed', detail: res.error }, 502);
   return c.json({ ok: true });
+});
+
+
+// ── Authenticity Structure Intelligence (ASI) ──────────────────────────────────────────────────────────────────
+// Eight skills, one evidence status per feature, and a verdict computed in code (src/shared/asi.ts). An AI result from photos:
+// never an expert outcome, never a certificate. Draft reference records and ai_suggested points never reach it.
+
+/** Newest VERIFIED reference record for the brand and model (a draft or retired record is never used). */
+async function asiRecord(env: AppEnv['Bindings'], brandId: string, modelText: string | null) {
+  if (!modelText) return null;
+  const r = await env.DB.prepare(`SELECT id, version, model_name, size, material, era, variation, specs_json, source_url, source_reliability FROM asi_references
+    WHERE brand_id = ? AND verification_status = 'verified' AND (lower(model_name) = lower(?) OR lower(model_name) LIKE lower(?))
+    ORDER BY (lower(model_name) = lower(?)) DESC, version DESC LIMIT 1`).bind(brandId, modelText, `%${modelText}%`, modelText).first<Record<string, any>>().catch(() => null);
+  if (!r) return null;
+  let specs: Record<string, string> = {};
+  try { const o = JSON.parse(r.specs_json); for (const [k, v] of Object.entries(o)) if (typeof v === 'string' && v.trim()) specs[k] = v.trim().slice(0, 1200); } catch { specs = {}; }
+  const label = [r.model_name, r.size, r.material, r.era, r.variation].filter(Boolean).join(' · ');
+  return { id: r.id as string, version: r.version as number, label, specs, reliability: r.source_reliability as string, source: (r.source_url as string | null) ?? null };
+}
+
+async function runAsi(env: AppEnv['Bindings'], requestId: string, userId: string | null, lang: 'km' | 'en'): Promise<{ ok: boolean; error?: string }> {
+  const r = await env.DB.prepare(`SELECT r.id, r.brand_id, r.model_text, COALESCE(r.brand_text, b.name) AS brand FROM verify_requests r JOIN brands b ON b.id = r.brand_id WHERE r.id = ?`)
+    .bind(requestId).first<Record<string, any>>();
+  if (!r) return { ok: false, error: 'not_found' };
+  const rows = (await env.DB.prepare('SELECT id, step, r2_key, mime FROM verify_photos WHERE request_id = ? ORDER BY created_at LIMIT 10').bind(r.id).all<{ id: string; step: string; r2_key: string; mime: string }>()).results;
+  const photos: { id: string; step: string; image: { data: ArrayBuffer; mime: string } }[] = [];
+  for (const p of rows) { const o = await env.VAULT.get(p.r2_key); if (o) photos.push({ id: p.id, step: p.step, image: { data: await o.arrayBuffer(), mime: p.mime } }); }
+  if (!photos.length) return { ok: false, error: 'no_photos' };
+  const found = await verifyRefs(env, r.brand_id, r.model_text);
+  const refs: { step: string; image: { data: ArrayBuffer; mime: string }; model: string | null }[] = [];
+  const used: { step: string; asset_id: string; label: string; status: string }[] = [];
+  for (const [step, x] of Object.entries(found)) {
+    const o = await env.VAULT.get(x.r2_key); if (!o) continue;
+    refs.push({ step, image: { data: await o.arrayBuffer(), mime: o.httpMetadata?.contentType ?? 'image/jpeg' }, model: x.model });
+    used.push({ step, asset_id: x.id, label: x.label, status: x.status });
+  }
+  const record = await asiRecord(env, r.brand_id, r.model_text);
+  const referenceKind: ReferenceKind = refs.length || record ? 'exact_model' : 'brand_standard';
+  const knowledge = (await env.DB.prepare(`SELECT DISTINCT p.label, p.note FROM reference_points p JOIN reference_assets a ON a.id = p.asset_id
+    WHERE a.brand_id = ? AND p.source <> 'ai_suggested' AND a.label <> 'counterfeit' LIMIT 14`).bind(r.brand_id).all<{ label: string; note: string | null }>()).results
+    .map((p) => `${p.label}${p.note ? `: ${p.note.split('\n')[0]}` : ''}`.slice(0, 200));
+  const id = uid('as_');
+  const refJson = JSON.stringify({ photos: used, record: record ? { id: record.id, version: record.version, label: record.label, reliability: record.reliability, source: record.source } : null }).slice(0, 6000);
+  try {
+    const skills = (await pickSkills(env, 'check', { brand: r.brand, text: r.model_text ?? '' }, 4000)).map((x) => `${x.title}: ${x.body}`);
+    const text = await analyzeStructure(env, { brand: r.brand, model: r.model_text, lang, photos, refs, record, knowledge, skills });
+    const allowed = [...used.map((u) => `ref_photo:${u.step}`), ...(record ? [`record:${record.id}`] : []), 'brand_standard'];
+    const parsed = parseAsi(text, allowed, (s) => noVerdictKm(noVerdict(s)));
+    if (!parsed) throw new Error('ai_unreadable_reply');
+    const decision = decideAsi(parsed.components, { referenceKind });
+    const quality = parsed.photos.filter((q) => photos[q.image - 1]).map((q) => ({ photo_id: photos[q.image - 1].id, step: photos[q.image - 1].step, quality: q.quality, note: q.note }));
+    await env.DB.prepare(`INSERT INTO asi_analyses (id, request_id, engine_version, lang, model, reference_kind, reference_json, components_json, photos_json, summary, assessment, strength, decision_json, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id, r.id, ENGINE_VERSION, lang, reviewModel(env), referenceKind, refJson, JSON.stringify(parsed.components).slice(0, 60000), quality.length ? JSON.stringify(quality).slice(0, 6000) : null,
+        parsed.summary || null, decision.assessment, decision.strength, JSON.stringify(decision).slice(0, 12000), userId).run();
+    return { ok: true };
+  } catch (e) {
+    const msg = String((e as Error).message ?? e).slice(0, 300);
+    await env.DB.prepare('INSERT INTO asi_analyses (id, request_id, engine_version, lang, model, reference_kind, reference_json, error, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, r.id, ENGINE_VERSION, lang, reviewModel(env), referenceKind, refJson, msg, userId).run();
+    return { ok: false, error: msg };
+  }
+}
+
+/** Latest ASI analysis of a request: staff always; the owner only while expert review is paused (same rule as the AI pre-check). */
+app.get('/api/verify/:id/asi', async (c) => {
+  const me = c.get('user');
+  const r = await c.env.DB.prepare('SELECT id, user_id FROM verify_requests WHERE id = ?').bind(c.req.param('id')).first<{ id: string; user_id: string }>();
+  if (!r || !canSeeRequest(me, r.user_id)) return c.json({ error: 'not_found' }, 404);
+  if (!STAFF.includes(me.role) && (await expertReviewOn(c.env))) return c.json({ analysis: null, allowed: false });
+  const row = await c.env.DB.prepare('SELECT id, engine_version, lang, model, reference_kind, reference_json, components_json, photos_json, summary, assessment, strength, decision_json, error, created_at FROM asi_analyses WHERE request_id = ? ORDER BY created_at DESC LIMIT 1')
+    .bind(r.id).first<Record<string, any>>().catch(() => null);
+  const history = STAFF.includes(me.role)
+    ? (await c.env.DB.prepare('SELECT id, assessment, strength, error, created_at FROM asi_analyses WHERE request_id = ? ORDER BY created_at DESC LIMIT 10').bind(r.id).all().catch(() => ({ results: [] }))).results : [];
+  const analysis = row ? { ...row, components: JSON.parse(row.components_json || '[]'), decision: row.decision_json ? JSON.parse(row.decision_json) : null,
+    reference: row.reference_json ? JSON.parse(row.reference_json) : null, photos: row.photos_json ? JSON.parse(row.photos_json) : [], components_json: undefined, decision_json: undefined, reference_json: undefined, photos_json: undefined } : null;
+  return c.json({ analysis, allowed: true, history, aiConfigured: aiConfigured(c.env) });
+});
+
+/** Run (or re-run) ASI. Staff always; the owner while expert review is paused, within the daily AI pre-check limit. */
+app.post('/api/verify/:id/asi', async (c) => {
+  const me = c.get('user');
+  const r = await c.env.DB.prepare('SELECT id, user_id FROM verify_requests WHERE id = ?').bind(c.req.param('id')).first<{ id: string; user_id: string }>();
+  if (!r || !canSeeRequest(me, r.user_id)) return c.json({ error: 'not_found' }, 404);
+  if (!aiConfigured(c.env)) return c.json({ error: 'ai_not_configured' }, 503);
+  const body = await parse(c, z.object({ lang: z.enum(['km', 'en']).optional() }));
+  if (!STAFF.includes(me.role)) {
+    if (await expertReviewOn(c.env)) return c.json({ error: 'forbidden' }, 403);
+    const gate = await memberGate(c); if (gate) return gate;
+    if (!(await takePrecheck(c.env, me.id))) return c.json({ error: 'precheck_limit' }, 429);
+  }
+  const x = await asFeature('precheck', () => runAsi(c.env, r.id, me.id, body.lang ?? 'km'));
+  return x.ok ? c.json({ ok: true }) : c.json({ error: x.error === 'no_photos' ? 'no_photos' : 'ai_failed' }, x.error === 'no_photos' ? 400 : 502);
+});
+
+/** Reference records (brand → model → size → material → era → variation). Read: staff. Write: admins; an edit adds a new version and retires the old one. */
+app.get('/api/admin/asi/references', need(STAFF), async (c) =>
+  c.json({ rows: (await c.env.DB.prepare(`SELECT a.*, b.name AS brand FROM asi_references a JOIN brands b ON b.id = a.brand_id ORDER BY b.name, a.model_name, a.version DESC LIMIT 300`).all().catch(() => ({ results: [] }))).results }));
+app.post('/api/admin/asi/references', need(ADMINS), async (c) => {
+  const b = await parse(c, z.object({
+    brand_id: z.string().min(1).max(80), model_name: z.string().trim().min(1).max(120),
+    size: z.string().trim().max(60).nullable().optional(), material: z.string().trim().max(120).nullable().optional(),
+    era: z.string().trim().max(60).nullable().optional(), variation: z.string().trim().max(120).nullable().optional(),
+    specs: z.record(z.enum(['structure', 'material', 'stitching', 'hardware', 'logo', 'identifier', 'interior', 'era']), z.string().max(1200)),
+    source_url: z.string().url().max(500).nullable().optional(),
+    source_reliability: z.enum(['official', 'authorized_dealer', 'expert', 'community', 'unknown']),
+    verification_status: z.enum(['draft', 'verified']),
+  }));
+  const me = c.get('user');
+  const brand = await c.env.DB.prepare('SELECT id FROM brands WHERE id = ?').bind(b.brand_id).first();
+  if (!brand) return c.json({ error: 'brand_not_found' }, 404);
+  const model = await c.env.DB.prepare('SELECT id FROM models WHERE brand_id = ? AND lower(name) = lower(?)').bind(b.brand_id, b.model_name).first<{ id: string }>();
+  const prev = await c.env.DB.prepare(`SELECT MAX(version) AS v FROM asi_references WHERE brand_id = ? AND lower(model_name) = lower(?) AND COALESCE(size,'') = COALESCE(?, '') AND COALESCE(material,'') = COALESCE(?, '')
+    AND COALESCE(era,'') = COALESCE(?, '') AND COALESCE(variation,'') = COALESCE(?, '')`).bind(b.brand_id, b.model_name, b.size ?? null, b.material ?? null, b.era ?? null, b.variation ?? null).first<{ v: number | null }>();
+  const id = uid('ar_');
+  await c.env.DB.batch([
+    c.env.DB.prepare(`UPDATE asi_references SET verification_status = 'retired', updated_at = ? WHERE brand_id = ? AND lower(model_name) = lower(?) AND COALESCE(size,'') = COALESCE(?, '') AND COALESCE(material,'') = COALESCE(?, '')
+      AND COALESCE(era,'') = COALESCE(?, '') AND COALESCE(variation,'') = COALESCE(?, '') AND verification_status <> 'retired'`).bind(nowIso(), b.brand_id, b.model_name, b.size ?? null, b.material ?? null, b.era ?? null, b.variation ?? null),
+    c.env.DB.prepare(`INSERT INTO asi_references (id, brand_id, model_id, model_name, size, material, era, variation, specs_json, source_url, source_reliability, verification_status, version, updated_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, b.brand_id, model?.id ?? null, b.model_name, b.size ?? null, b.material ?? null, b.era ?? null, b.variation ?? null,
+      JSON.stringify(b.specs), b.source_url ?? null, b.source_reliability, b.verification_status, (prev?.v ?? 0) + 1, me.id),
+  ]);
+  await audit(c.env, me.id, 'asi.reference', 'asi_reference', id, { model: b.model_name, status: b.verification_status });
+  return c.json({ ok: true, id });
 });
 
 /** The AI's track record: how often its suggestion matched the expert's answer. */
