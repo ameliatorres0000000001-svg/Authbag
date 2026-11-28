@@ -10,6 +10,7 @@ import AnnotatedPhoto, { PointCards, type Point } from '../AnnotatedPhoto.tsx';
 import { assetImg } from '../studio.ts';
 import ContactInfo from '../ContactInfo.tsx';
 import AiReportCard from '../AiReport.tsx';
+import AsiCard from '../AsiReport.tsx';
 
 type Offer = { id: string; from_side: 'hengz' | 'customer'; amount_cents: number; currency: string; note: string | null; status: string; created_at: string; responded_at: string | null; by_name: string };
 type Ref = { id: string; label: string; status: string; model: string | null; same_model: boolean; points: Point[] };
@@ -66,6 +67,8 @@ export default function VerifyRequest() {
       </header>
 
       {data.precheck && <PrecheckCard id={r.id} pc={data.precheck} onChange={load} photos={data.photos} brand={r.brand} model={r.model_text || null} />}
+
+      <AsiCard id={r.id} />
 
       <div className={`rounded-2xl border border-hairline bg-surface-card p-4 ${paused && r.status !== 'answered' ? 'hidden' : ''}`}>
         <div className="flex flex-wrap items-center gap-2">
