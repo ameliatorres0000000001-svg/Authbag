@@ -45,12 +45,12 @@ export default function AiReportCard(p: AiReportProps) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState<'save' | 'share' | null>(null);
   const [err, setErr] = useState('');
-  const tone = REPORT_TONE[p.verdict] ?? REPORT_TONE.unidentified;
+  const tone = REPORT_TONE[p.verdict] ?? REPORT_TONE.inconclusive;
   const no = `AIC-${p.requestId.replace(/^vr_/, '').slice(0, 8).toUpperCase()}`;
   const date = toDate(p.analysedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const item = [p.brand, p.model].filter(Boolean).join(' · ');
   const label = t(`pc.v.${p.verdict}`).replace('{n}', String(p.score ?? '–'));
-  const why = p.verdict === 'unidentified' ? t(p.reason === 'mixed' ? 'pc.why.mixed' : 'pc.why.retake') : '';
+  const why = p.verdict === 'inconclusive' ? t(({ mixed: 'pc.why.mixed', insufficient: 'pc.why.insufficient', blurry: 'pc.why.blurry', conflict: 'pc.why.conflict' } as Record<string, string>)[p.reason] ?? 'pc.why.retake') : '';
   const photoSrc = p.photoId ? `/api/verify/photos/${p.photoId}/image` : null;
   const canShare = typeof navigator !== 'undefined' && !!navigator.share && !!navigator.canShare;
 

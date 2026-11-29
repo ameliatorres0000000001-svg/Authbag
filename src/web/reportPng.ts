@@ -1,7 +1,7 @@
 // Draws the AI inspection report as a PNG (1080 px wide, ivory sheet with a gold frame) so a customer can keep it or
 // send it on. Plain canvas, no library. It is an AI report from photos: the sheet says so and is never a certificate.
 
-export type ReportVerdict = 'authentic' | 'counterfeit' | 'unidentified';
+export type ReportVerdict = 'authentic' | 'counterfeit' | 'inconclusive';
 export interface ReportPngPart { label: string; score: number | null; weight: string; note: string }
 export interface ReportPngData {
   brandName: string; title: string; subtitle: string;
@@ -18,7 +18,7 @@ export interface ReportPngData {
 export const REPORT_TONE: Record<ReportVerdict, { color: string; icon: string }> = {
   authentic: { color: '#2f7d4f', icon: '✓' },
   counterfeit: { color: '#9b2c2c', icon: '✕' },
-  unidentified: { color: '#b8892a', icon: '!' },
+  inconclusive: { color: '#b8892a', icon: '!' },
 };
 
 const W = 1080, PAD = 84;

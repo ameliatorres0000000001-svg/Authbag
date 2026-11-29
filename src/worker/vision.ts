@@ -719,7 +719,7 @@ export async function assessVerification(env: Env, ctx: {
     `For the serial / date-code photo: ${DATE_CODE_TYPOGRAPHY} Report each of the 4 checks as its own finding (step "serial"). ` +
     'FIRST check every CUSTOMER photo for quality: "clear", "soft" (usable but blurry / dim / a little far) or "unclear" (too blurry, dark, far or cropped to see stitching, ' +
     'engravings or code characters). For a soft or unclear photo say in one short line what to change when retaking (closer, steadier, more light, straight on). ' +
-    'Features in an unclear photo are "unclear" with no score; if a key photo (logo / stamp, serial / date code, hardware) is unclear or missing, suggest "insufficient_evidence". ' +
+    'Features in an unclear photo are "unclear" with no score; a part that is unclear or missing is simply "unclear" with no score (not every model has a date code, and one soft photo must not hide clear evidence on other parts); suggest "insufficient_evidence" only when most parts are unreadable. ' +
     'In the texts, describe what you see (e.g. "the O is round, spacing even", "the stitch count differs") and do not write the words authentic, genuine, real, fake, ' +
     'counterfeit or replica: the app shows the verdict itself. summary_km is exactly 2 short sentences in natural Khmer a buyer or seller understands at once. ' +
     'Each note is one short line. Keep brand names and codes exactly as written. ' +

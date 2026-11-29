@@ -408,8 +408,8 @@ function AiReviewCard({ requestId, ai, onChange }: { requestId: string; ai: any 
 
 interface PcFinding { step: string; feature_en: string; feature_km: string; status: 'matches' | 'differs' | 'unclear'; score?: number | null; note_en: string; note_km: string }
 interface PcPhoto { photo_id: string; step: string; quality: 'clear' | 'soft' | 'unclear'; note_en: string; note_km: string }
-interface Pc { pending: boolean; failed: boolean; refs: number; at: string | null; result: { level: string; summary_en: string; summary_km: string; findings: PcFinding[]; photos?: PcPhoto[]; verdict?: PcVerdict } | null }
-interface PcVerdict { verdict: 'authentic' | 'counterfeit' | 'unidentified'; score: number | null; reason: string; steps: { step: string; score: number | null; status: string; weight: number }[] }
+interface Pc { pending: boolean; failed: boolean; failure?: 'analysis_failed' | 'not_supported' | null; refs: number; at: string | null; result: { level: string; summary_en: string; summary_km: string; findings: PcFinding[]; photos?: PcPhoto[]; verdict?: PcVerdict } | null }
+interface PcVerdict { verdict: 'authentic' | 'counterfeit' | 'inconclusive'; score: number | null; reason: string; steps: { step: string; score: number | null; status: string; weight: number }[]; supporting?: string[]; contradicting?: string[]; missing?: string[]; coverage?: number }
 const QUALITY: Record<string, [string, string]> = { clear: ['●', 'bg-verified text-white'], soft: ['◐', 'bg-review text-white'], unclear: ['○', 'bg-counterfeit text-white'] };
 const LEVEL_ICON: Record<string, string> = { no_differences_seen: '✓', concerns: '!', more_photos: '📷', unclear: '?' };
 const STATUS_ICON: Record<string, [string, string]> = { matches: ['✓', 'bg-verified-bg text-verified'], differs: ['!', 'bg-counterfeit-bg text-counterfeit'], unclear: ['?', 'bg-surface-high text-muted'] };
@@ -419,6 +419,25 @@ function partNote(notes: PcFinding[], step: string, km: boolean): string {
   const fs = notes.filter((f) => f.step === step);
   const f = fs.find((x) => x.status === 'differs') ?? fs.find((x) => x.status === 'unclear') ?? fs[0];
   return f ? (km && f.note_km) || f.note_en : '';
+}
+
+/** Why the result is what it is: parts that support it, parts that contradict it, parts not seen, and the next photos to take. Coverage = how much evidence there is, not a probability. */
+function EvidencePanel({ v }: { v: PcVerdict }) {
+  const { t } = useI18n();
+  const row = (title: string, steps: string[] | undefined, tone: string) => !steps?.length ? null : (
+    <div><div className="text-xs font-semibold text-muted">{title}</div>
+      <div className="mt-1 flex flex-wrap gap-1.5">{steps.map((s) => <span key={s} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{t(`pc.part.${s}`)}</span>)}</div></div>
+  );
+  return (
+    <div className="space-y-2.5 rounded-xl border border-hairline p-3 text-sm">
+      <h3 className="font-semibold">{t('pc.ev.title')}</h3>
+      {row(t('pc.ev.support'), v.supporting, 'bg-verified-bg text-verified')}
+      {row(t('pc.ev.contra'), v.contradicting, 'bg-counterfeit-bg text-counterfeit')}
+      {row(t('pc.ev.missing'), v.missing, 'bg-surface-high text-muted')}
+      {typeof v.coverage === 'number' && <p className="text-xs text-muted">{t('pc.ev.coverage').replace('{n}', String(v.coverage))}</p>}
+      {v.verdict === 'inconclusive' && !!v.missing?.length && <p className="rounded-lg bg-review/10 p-2 text-xs">{t('pc.ev.next').replace('{parts}', v.missing.map((s) => t(`pc.part.${s}`)).join(', '))}</p>}
+    </div>
+  );
 }
 
 /**
@@ -446,7 +465,7 @@ function PrecheckCard({ id, pc, onChange, photos, brand, model }: { id: string; 
       {pc.pending && <div className="flex items-center gap-3 rounded-xl bg-surface-low p-3 text-sm"><span className="h-3 w-3 animate-pulse rounded-full bg-gold" />{t('pc.working')}</div>}
       {pc.failed && (
         <div className="space-y-2">
-          <Notice tone="warn">{t('pc.failed')}</Notice>
+          <div className="flex items-start gap-3 rounded-xl bg-surface-high p-3 text-sm"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-charcoal/10 font-bold text-muted" aria-hidden>⚙</span><div><div className="font-semibold">{t(pc.failure === 'not_supported' ? 'pc.fail.unsupported' : 'pc.fail.analysis')}</div><p className="text-muted">{t(pc.failure === 'not_supported' ? 'pc.fail.unsupportedHelp' : 'pc.fail.analysisHelp')}</p></div></div>
           <button type="button" className="btn-primary" disabled={busy} onClick={retry}>{busy ? '…' : t('pc.retry')}</button>
         </div>
       )}
@@ -463,6 +482,7 @@ function PrecheckCard({ id, pc, onChange, photos, brand, model }: { id: string; 
             </div>
           )}
           {pc.refs === 0 && <Notice tone="warn">{t('pc.noRefs')}</Notice>}
+          {res.verdict && <EvidencePanel v={res.verdict} />}
 
           {/* how clear each photo was: retake the ones that were not */}
           {!!res.photos?.length && (
