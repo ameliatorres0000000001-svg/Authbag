@@ -20,7 +20,7 @@ import { asFeature } from './usage.ts';
 import { LEATHERS, LEATHER_KEYS, isLeather } from '../shared/leathers.ts';
 import { evidenceFor, handleFromInput, profileUrl } from '../shared/leads.ts';
 import { STEP_ICONS, UI_VOICE_KEYS } from '../shared/voiceKeys.ts';
-import { customerPrecheck, noVerdict, noVerdictKm, parseAiReview, trackRecord } from '../shared/aiReview.ts';
+import { customerPrecheck, failureKind, noVerdict, noVerdictKm, parseAiReview, trackRecord } from '../shared/aiReview.ts';
 import { ENGINE_VERSION, decideAsi, parseAsi, type ReferenceKind } from '../shared/asi.ts';
 import { GUIDE_VERSION, guideFor, isCurrentGuide } from '../shared/pointGuide.ts';
 import { dealerGuideText } from '../shared/dealerGuide.ts';
@@ -1703,7 +1703,7 @@ app.get('/api/verify/:id', async (c) => {
   if (!experts) {
     const row = await c.env.DB.prepare('SELECT suggested_outcome, findings_json, summary_en, summary_km, photos_json, error, created_at FROM verify_ai_reviews WHERE request_id = ? ORDER BY created_at DESC LIMIT 1')
       .bind(r.id).first<{ suggested_outcome: string | null; findings_json: string | null; summary_en: string | null; summary_km: string | null; photos_json: string | null; error: string | null; created_at: string }>().catch(() => null);
-    precheck = { pending: !row, failed: !!row && !row.suggested_outcome, result: row ? customerPrecheck(row) : null, refs: Object.keys(found).length, at: row?.created_at ?? null };
+    precheck = { pending: !row, failed: !!row && !row.suggested_outcome, failure: row && !row.suggested_outcome ? failureKind(row.error) : null, result: row ? customerPrecheck(row) : null, refs: Object.keys(found).length, at: row?.created_at ?? null };
   }
   return c.json({ request: r, photos, plan, refs, certificate, offers, ai, precheck, expertReview: experts });
 });

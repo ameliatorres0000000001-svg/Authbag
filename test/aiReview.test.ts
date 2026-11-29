@@ -46,5 +46,5 @@ test('customer pre-check hides verdict words and needs a successful review', () 
   const texts = JSON.stringify({ ...p, verdict: undefined });
   assert.ok(!/fake|counterfeit/i.test(texts));
   assert.ok(!texts.includes('ក្លែង'));
-  assert.ok(['authentic', 'counterfeit', 'unidentified'].includes(p.verdict.verdict));
+  assert.ok(['authentic', 'counterfeit', 'inconclusive'].includes(p.verdict.verdict));
 });

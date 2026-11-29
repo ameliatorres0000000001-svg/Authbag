@@ -64,6 +64,11 @@ export type PrecheckLevel = 'more_photos' | 'concerns' | 'unclear' | 'no_differe
 export const precheckLevel = (o: string | null | undefined): PrecheckLevel =>
   o === 'insufficient_evidence' ? 'more_photos' : o === 'concerns_found' ? 'concerns' : o === 'consistent_with_references' ? 'no_differences_seen' : 'unclear';
 
+/** A technical failure is not an authentication result: "not supported" = this request cannot be analysed yet (no AI configured, no photos); everything else = analysis failed (retry). */
+export type FailureKind = 'analysis_failed' | 'not_supported';
+export const failureKind = (error: string | null | undefined): FailureKind =>
+  /ai_not_configured|not_configured|no_photos|unsupported|not_supported/i.test(error ?? '') ? 'not_supported' : 'analysis_failed';
+
 /** Replace Khmer verdict words (counterfeit / genuine) in text shown to customers. "ស្បែកពិត" (real leather) is kept. */
 export function noVerdictKm(s: string): string {
   return s
@@ -87,10 +92,10 @@ export function customerPrecheck(row: { suggested_outcome: string | null; findin
     summary_en: noVerdict(row.summary_en ?? ''), summary_km: noVerdictKm(row.summary_km ?? ''),
     findings: fs.map((f) => ({ step: f.step, feature_en: noVerdict(f.feature_en), feature_km: noVerdictKm(f.feature_km), status: f.status, score: f.score ?? null, note_en: noVerdict(f.note_en), note_km: noVerdictKm(f.note_km) })),
     photos,
-    // the verdict is computed in code from the AI's per-point scores (see aiVerdict.ts); "insufficient" photos never pass
-    verdict: row.suggested_outcome === 'insufficient_evidence'
-      ? { ...computeVerdict(fs, photos), verdict: 'unidentified', reason: 'retake' }
-      : computeVerdict(fs, photos),
+    // the verdict is computed in code from the AI's per-point scores (see aiVerdict.ts). The AI's own suggested outcome
+    // (e.g. "insufficient_evidence") no longer forces INCONCLUSIVE: that was a root cause of too many UNKNOWN results,
+    // because the model said "insufficient" whenever one key photo was soft, even when other parts were clearly seen.
+    verdict: computeVerdict(fs, photos),
   };
 }
 
