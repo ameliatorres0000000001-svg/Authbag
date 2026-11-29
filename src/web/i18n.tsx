@@ -824,6 +824,8 @@ const D: Record<string, { km: string; en: string }> = {
   'li.noAi': { km: 'AI មិនទាន់ភ្ជាប់ ដូច្នេះមិនអាចបកប្រែបានទេ។', en: 'AI is not connected, so nothing can be translated.' },
   'li.contacts': { km: 'ម៉ូយដែលបានផ្ញើសារ', en: 'People who wrote to the shop' },
   'li.waiting': { km: 'រង់ចាំចម្លើយ', en: 'Waiting for a reply' },
+  'li.connected': { km: 'បានភ្ជាប់', en: 'Connected' },
+  'li.notConnected': { km: 'មិនទាន់ភ្ជាប់', en: 'Not connected' },
   'li.back': { km: 'ត្រឡប់ក្រោយ', en: 'Back' },
   'li.lang': { km: 'ភាសារបស់ម៉ូយ', en: 'Customer language' },
   'li.lang.th': { km: 'ថៃ', en: 'Thai' },
