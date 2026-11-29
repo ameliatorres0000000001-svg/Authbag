@@ -4,6 +4,7 @@ import { api } from '../api.ts';
 import { useI18n } from '../i18n.tsx';
 import { Page, errText } from '../ui.tsx';
 import { MeContext } from '../App.tsx';
+import SpeakButton from '../SpeakButton.tsx';
 import MicButton from '../MicButton.tsx';
 
 type L = 'km' | 'th' | 'ms' | 'id';
@@ -107,6 +108,7 @@ export default function TranslatePage() {
   const copy = async () => { try { await navigator.clipboard.writeText(res?.text ?? ''); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard not allowed */ } };
   const clear = () => { stopAll(); setText(''); setRes(null); setErr(''); setHeard(null); };
   const sel = 'min-w-0 flex-1 rounded-full border border-hairline bg-surface-card px-3 py-2.5 text-sm font-medium';
+  const srcLang = from !== 'auto' ? from : heard && heard !== ('other' as string) ? heard : null;
   const shownFrom = from === 'auto' && heard ? `${t('tr.auto')} · ${NAME[heard]}` : null;
 
   return (
@@ -135,6 +137,7 @@ export default function TranslatePage() {
             <MicButton listening={listening} disabled={busy && !listening} onClick={mic} label={listening ? t('tr.micStop') : t('tr.mic')} size={60} />
             <span className="min-w-0 flex-1 truncate text-center text-xs text-muted">{listening ? t('tr.listening') : `${text.length}/3000`}</span>
           </div>
+          {!listening && srcLang && <div className="mt-2"><SpeakButton text={text} lang={srcLang} size="sm" /></div>}
         </div>
 
         <button type="button" className="btn bg-gold text-charcoal w-full py-3.5 text-base font-semibold" disabled={busy || listening || !text.trim()} onClick={() => translate(text)}>
@@ -150,10 +153,12 @@ export default function TranslatePage() {
               <button type="button" className="rounded-full border border-hairline px-3 py-1" onClick={copy}>{copied ? `✓ ${t('tr.copied')}` : `⧉ ${t('tr.copy')}`}</button>
             </div>
             <p className="whitespace-pre-wrap break-words text-xl leading-relaxed" lang={res.to}>{res.text}</p>
+            <SpeakButton text={res.text} lang={res.to} />
             {res.back && (
               <div className="border-t border-hairline pt-3">
                 <div className="mb-1 text-xs text-muted">{t('tr.back')} ({NAME[res.from] ?? ''})</div>
                 <p className="whitespace-pre-wrap break-words text-sm text-muted" lang={res.from}>{res.back}</p>
+                {res.from && res.from !== 'other' && <div className="mt-2"><SpeakButton text={res.back} lang={res.from} size="sm" /></div>}
               </div>
             )}
           </div>
