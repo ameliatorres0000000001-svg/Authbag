@@ -2,9 +2,9 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from 'rea
 import { Link } from 'react-router-dom';
 import { MeContext } from './App.tsx';
 import { ADMIN_ROLES } from './studio.ts';
-import Icon from './Icon.tsx';
 import { api } from './api.ts';
 import MicButton from './MicButton.tsx';
+import ChannelIcon, { CHANNELS, CHANNEL_NAME, CHANNEL_STYLE, channelOf, type Channel } from './ChannelIcon.tsx';
 import { useI18n } from './i18n.tsx';
 import { Empty, Notice, errText } from './ui.tsx';
 
@@ -15,12 +15,13 @@ interface Msg { id: string; role: 'user' | 'assistant'; content: string; kind: '
 interface Chan { configured: boolean; webhook: string }
 interface Status { ai: boolean; audio: boolean; line: Chan; whatsapp: Chan }
 const isWa = (id: string) => id.startsWith('wa:');
-const chanLabel = (id: string) => (isWa(id) ? '🟢 WhatsApp' : '💬 LINE');
 
 const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
 function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onChanged: () => void }) {
   const { t } = useI18n();
+  const chan = channelOf(id);
+  const cs = CHANNEL_STYLE[chan];
   const [contact, setContact] = useState<Contact | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
@@ -89,7 +90,8 @@ function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onCha
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" onClick={onBack}>← {t('li.back')}</button>
-        <div className="min-w-0 flex-1 truncate font-semibold">{contact?.display_name || '—'} <span className="text-[10px] font-normal text-muted">{chanLabel(id)}</span></div>
+        <ChannelIcon channel={chan} size={26} />
+        <div className="min-w-0 flex-1 truncate font-semibold">{contact?.display_name || (isWa(id) ? id.slice(3) : '—')} <span className="text-[10px] font-normal text-muted">{CHANNEL_NAME[chan]}</span></div>
         <label className="flex items-center gap-1.5 text-xs text-muted">{t('li.lang')}
           <select className="input !w-auto !py-1 text-xs" value={contact?.lang ?? ''} onChange={(e) => { if (e.target.value) void pickLang(e.target.value as Lang); }}>
             <option value="" disabled>—</option>
@@ -98,7 +100,7 @@ function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onCha
         </label>
       </div>
       {contact && !contact.followed && <Notice tone="warn">{t('li.notFollowed')}</Notice>}
-      <div className="max-h-[55vh] space-y-2 overflow-y-auto rounded-2xl border border-hairline bg-surface-canvas p-3">
+      <div className="max-h-[55vh] space-y-2 overflow-y-auto rounded-2xl border bg-surface-canvas p-3" style={{ borderColor: cs.accent, backgroundImage: `linear-gradient(${cs.canvas}, ${cs.canvas})` }}>
         {msgs.length === 0 && <Empty />}
         {msgs.map((m) => {
           const mine = m.role === 'assistant';
@@ -106,7 +108,7 @@ function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onCha
           const second = mine ? m.translated : (m.translated ? m.content : null);
           return (
             <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[85%] rounded-2xl px-3 py-2 ${mine ? 'bg-gold text-surface' : 'border border-hairline bg-surface-card'}`}>
+              <div className={`max-w-[85%] rounded-2xl px-3 py-2 ${mine ? '' : 'border border-hairline bg-surface-card'}`} style={mine ? { background: cs.sent, color: cs.sentText } : undefined}>
                 {m.kind === 'audio' && <div className="mb-0.5 text-[11px] opacity-70">🎤 {t('li.voice')}</div>}
                 <div className="whitespace-pre-wrap break-words text-sm">{main}</div>
                 {second && <div className="mt-1 whitespace-pre-wrap break-words border-t border-current/20 pt-1 text-xs opacity-70" lang={m.lang ?? undefined}>
@@ -136,7 +138,7 @@ function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onCha
             <textarea className="input min-h-[72px]" value={out} maxLength={4500} onChange={(e) => setOut(e.target.value)} />
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="btn-ghost" disabled={busy} onClick={() => setOut(null)}>{t('li.cancel')}</button>
-              <button type="button" className="btn-primary" disabled={busy || !out.trim()} onClick={send}>{busy ? '…' : `➤ ${t('li.send')}`}</button>
+              <button type="button" className="btn font-semibold" style={{ background: cs.accent, color: '#06210f' }} disabled={busy || !out.trim()} onClick={send}>{busy ? '…' : `➤ ${t('li.send')}`}</button>
             </div>
           </div>
         )}
@@ -151,6 +153,7 @@ export default function LineInbox() {
   const [status, setStatus] = useState<Status | null>(null);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [chan, setChan] = useState<Channel>('line');
   const [err, setErr] = useState('');
 
   const loadList = useCallback(async () => {
@@ -163,30 +166,52 @@ export default function LineInbox() {
     return () => clearInterval(i);
   }, [loadList]);
 
+  // one workplace per channel: its own list, its own setup, its own look
+  const waiting = (c: Channel) => (contacts ?? []).filter((k) => channelOf(k.id) === c && k.needs_staff).length;
+  const list = (contacts ?? []).filter((k) => channelOf(k.id) === chan);
+  const cfg = status ? (chan === 'line' ? status.line : status.whatsapp) : null;
+  const cs = CHANNEL_STYLE[chan];
+
   return (
     <div className="card space-y-3">
       <div className="font-semibold">💬 {t('li.title')}</div>
       <p className="text-xs text-muted">{t('li.note')}</p>
       {err && <p className="text-xs text-counterfeit">{err}</p>}
-      {status && !status.line.configured && (
-        <Notice tone="warn"><b>{t('li.setupTitle')}</b><p className="mt-1">{t('li.setupBody')}</p>
-          <div className="mt-2 label">{t('li.webhook')}</div><code className="block break-all rounded bg-charcoal p-2 text-[11px] text-white">{status.line.webhook}</code></Notice>
-      )}
-      {status && !status.whatsapp.configured && (
-        <Notice tone="warn"><b>{t('li.waSetupTitle')}</b><p className="mt-1">{t('li.waSetupBody')}</p>
-          <div className="mt-2 label">{t('li.webhook')}</div><code className="block break-all rounded bg-charcoal p-2 text-[11px] text-white">{status.whatsapp.webhook}</code></Notice>
+
+      <div role="tablist" aria-label={t('li.title')} className="grid grid-cols-2 gap-2">
+        {CHANNELS.map((c) => {
+          const on = c === chan; const n = waiting(c);
+          return (
+            <button key={c} type="button" role="tab" aria-selected={on} onClick={() => { setChan(c); setOpen(null); }}
+              className={`flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left ${on ? 'font-semibold' : 'border-hairline opacity-75'}`}
+              style={on ? { borderColor: CHANNEL_STYLE[c].accent, background: CHANNEL_STYLE[c].canvas, boxShadow: `inset 0 -3px 0 ${CHANNEL_STYLE[c].accent}` } : undefined}>
+              <ChannelIcon channel={c} size={34} />
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm">{CHANNEL_NAME[c]}</span>
+                <span className="block truncate text-[11px] font-normal text-muted">{(status ? (c === 'line' ? status.line : status.whatsapp).configured : true) ? t('li.connected') : t('li.notConnected')}</span></span>
+              {n > 0 && <span className="rounded-full bg-review-bg px-2 py-0.5 text-xs font-semibold text-review" aria-label={t('li.waiting')}>{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      {cfg && !cfg.configured && (
+        <Notice tone="warn"><b>{t(chan === 'line' ? 'li.setupTitle' : 'li.waSetupTitle')}</b><p className="mt-1">{t(chan === 'line' ? 'li.setupBody' : 'li.waSetupBody')}</p>
+          <div className="mt-2 label">{t('li.webhook')}</div><code className="block break-all rounded bg-charcoal p-2 text-[11px] text-white">{cfg.webhook}</code></Notice>
       )}
       {status && !status.ai && <Notice tone="warn">{t('li.noAi')}</Notice>}
       {status && status.ai && !status.audio && <p className="text-xs text-muted">{t('li.noAudio')}</p>}
       {open ? <Chat id={open} onBack={() => { setOpen(null); void loadList(); }} onChanged={loadList} /> : (
-        contacts === null ? <p className="text-sm text-muted">…</p> : contacts.length === 0 ? <Empty /> : (
+        contacts === null ? <p className="text-sm text-muted">…</p> : list.length === 0 ? <Empty /> : (
           <ul className="divide-y divide-hairline">
-            {contacts.map((k) => (
+            {list.map((k) => (
               <li key={k.id}>
                 <button type="button" onClick={() => setOpen(k.id)} className="flex w-full items-center gap-3 py-2.5 text-left">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold/20 font-semibold uppercase text-gold" aria-hidden>{(k.display_name || '?').slice(0, 1)}</span>
+                  <span className="relative shrink-0">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full font-semibold uppercase" style={{ background: cs.canvas, color: cs.accent, border: `1.5px solid ${cs.accent}` }} aria-hidden>{(k.display_name || '?').slice(0, 1)}</span>
+                    <span className="absolute -bottom-1 -right-1"><ChannelIcon channel={chan} size={16} /></span>
+                  </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2"><span className="truncate font-semibold">{k.display_name || (isWa(k.id) ? k.id.slice(3) : '—')}</span><span className="text-[10px] text-muted">{chanLabel(k.id)}</span>
+                    <span className="flex items-center gap-2"><span className="truncate font-semibold">{k.display_name || (isWa(k.id) ? k.id.slice(3) : '—')}</span>
                       {k.lang && <span className="rounded-full bg-surface-high px-2 text-[10px]">{t(`li.lang.${k.lang}`)}</span>}
                       {k.needs_staff ? <span className="rounded-full bg-review-bg px-2 text-[10px] text-review">{t('li.waiting')}</span> : null}</span>
                     <span className="block truncate text-xs text-muted">{k.last_text}</span>
@@ -215,7 +240,7 @@ export function ChatHome() {
   if (!admin) return null;
   return (
     <Link to="/admin?tab=line" className="flex items-center gap-3 rounded-2xl border border-hairline bg-surface-card p-3.5 hover:border-gold">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/20 text-gold" aria-hidden><Icon name="chat" /></span>
+      <span className="relative h-11 w-11 shrink-0" aria-hidden><span className="absolute left-0 top-0"><ChannelIcon channel="line" size={30} /></span><span className="absolute bottom-0 right-0 rounded-[22%] ring-2 ring-[var(--c-card,transparent)]"><ChannelIcon channel="whatsapp" size={30} /></span></span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{t('li.homeTitle')}</span>
         <span className="block text-xs text-muted">{waiting ? `${waiting} ${t('li.waiting')}` : t('li.homeSub')}</span>
