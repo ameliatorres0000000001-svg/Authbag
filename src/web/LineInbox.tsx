@@ -12,7 +12,8 @@ type Lang = 'th' | 'ms' | 'id' | 'en' | 'vi' | 'zh' | 'km' | 'other';
 const LANGS: Lang[] = ['th', 'ms', 'id', 'en', 'vi', 'zh', 'km', 'other'];
 interface Contact { id: string; display_name: string | null; lang: Lang | null; needs_staff: number; followed: number; last_message_at: string | null; last_text: string | null }
 interface Msg { id: string; role: 'user' | 'assistant'; content: string; kind: 'text' | 'audio'; lang: Lang | null; translated: string | null; created_at: string }
-interface Chan { configured: boolean; webhook: string }
+interface Hook { at: string; result: 'ok' | 'no_secret' | 'no_signature' | 'bad_signature' | 'processing_error'; events: number; error: string | null }
+interface Chan { configured: boolean; webhook: string; last?: Hook | null }
 interface Status { ai: boolean; audio: boolean; line: Chan; whatsapp: Chan }
 const isWa = (id: string) => id.startsWith('wa:');
 
@@ -148,6 +149,26 @@ function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onCha
   );
 }
 
+/** Whether the channel's webhook really reaches us, from the last call it made (the keys being set proves nothing about that). */
+function HookHealth({ ch, name, chan }: { ch: Chan; name: string; chan: Channel }) {
+  const { t } = useI18n();
+  const last = ch.last;
+  const ok = last?.result === 'ok';
+  const text = !last ? t(chan === 'line' ? 'li.hook.none.line' : 'li.hook.none.whatsapp')
+    : last.result === 'ok' ? t(last.events ? 'li.hook.ok' : 'li.hook.okPing').replace('{n}', String(last.events))
+    : last.result === 'bad_signature' ? t(chan === 'line' ? 'li.hook.bad.line' : 'li.hook.bad.whatsapp')
+    : last.result === 'no_signature' ? t('li.hook.noSig')
+    : last.result === 'no_secret' ? t('li.hook.noSecret')
+    : `${t('li.hook.error')} ${last.error ?? ''}`;
+  return (
+    <div className={`rounded-xl border p-3 text-sm ${ok ? 'border-verified/40 bg-verified-bg' : 'border-review/40 bg-review-bg'}`} role="status">
+      <div className="flex items-center gap-2 font-semibold"><span aria-hidden>{ok ? '✔' : '⚠'}</span><span>{name} — {ok ? t('li.hook.okTitle') : t('li.hook.badTitle')}</span></div>
+      <p className="mt-1 whitespace-pre-line text-xs leading-relaxed">{text}</p>
+      {last && <p className="mt-1 text-[11px] text-muted">{t('li.hook.last')}: {clock(last.at)}</p>}
+    </div>
+  );
+}
+
 export default function LineInbox() {
   const { t } = useI18n();
   const [status, setStatus] = useState<Status | null>(null);
@@ -187,7 +208,7 @@ export default function LineInbox() {
               style={on ? { borderColor: CHANNEL_STYLE[c].accent, background: CHANNEL_STYLE[c].canvas, boxShadow: `inset 0 -3px 0 ${CHANNEL_STYLE[c].accent}` } : undefined}>
               <ChannelIcon channel={c} size={34} />
               <span className="min-w-0 flex-1"><span className="block truncate text-sm">{CHANNEL_NAME[c]}</span>
-                <span className="block truncate text-[11px] font-normal text-muted">{(status ? (c === 'line' ? status.line : status.whatsapp).configured : true) ? t('li.connected') : t('li.notConnected')}</span></span>
+                <span className="block truncate text-[11px] font-normal text-muted">{!status ? '…' : (() => { const ch = c === 'line' ? status.line : status.whatsapp; return ch.last?.result === 'ok' ? t('li.receiving') : ch.configured ? t('li.keysSet') : t('li.notConnected'); })()}</span></span>
               {n > 0 && <span className="rounded-full bg-review-bg px-2 py-0.5 text-xs font-semibold text-review" aria-label={t('li.waiting')}>{n}</span>}
             </button>
           );
@@ -198,6 +219,7 @@ export default function LineInbox() {
         <Notice tone="warn"><b>{t(chan === 'line' ? 'li.setupTitle' : 'li.waSetupTitle')}</b><p className="mt-1">{t(chan === 'line' ? 'li.setupBody' : 'li.waSetupBody')}</p>
           <div className="mt-2 label">{t('li.webhook')}</div><code className="block break-all rounded bg-charcoal p-2 text-[11px] text-white">{cfg.webhook}</code></Notice>
       )}
+      {cfg && cfg.configured && <HookHealth ch={cfg} name={CHANNEL_NAME[chan]} chan={chan} />}
       {status && !status.ai && <Notice tone="warn">{t('li.noAi')}</Notice>}
       {status && status.ai && !status.audio && <p className="text-xs text-muted">{t('li.noAudio')}</p>}
       {open ? <Chat id={open} onBack={() => { setOpen(null); void loadList(); }} onChanged={loadList} /> : (

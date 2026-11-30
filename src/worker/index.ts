@@ -2265,13 +2265,39 @@ app.post('/api/admin/telegram/setup', need(ADMINS), async (c) => {
  * into Khmer for staff. Staff write Khmer, check the translation, and send it. The AI never replies by itself. */
 const LINE_DAILY_AI = 60; // translations per contact per day: a cost guard against spam
 
+/**
+ * What the last call to a channel's webhook looked like (no message text, no secrets): the Admin screen shows it, because
+ * "keys are set" says nothing about whether LINE / WhatsApp really reaches us. Kept in `settings` (key `hook:<channel>`).
+ */
+type HookResult = 'ok' | 'no_secret' | 'no_signature' | 'bad_signature' | 'processing_error';
+async function noteHook(env: AppEnv['Bindings'], channel: 'line' | 'whatsapp', result: HookResult, events: number, error?: string) {
+  try {
+    await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+      .bind(`hook:${channel}`, JSON.stringify({ at: nowIso(), result, events, error: error?.slice(0, 160) ?? null }), nowIso()).run();
+  } catch { /* health note only: never break the webhook */ }
+}
+async function lastHook(env: AppEnv['Bindings'], channel: 'line' | 'whatsapp') {
+  try {
+    const r = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(`hook:${channel}`).first<{ value: string }>();
+    return r ? (JSON.parse(r.value) as { at: string; result: HookResult; events: number; error: string | null }) : null;
+  } catch { return null; }
+}
+
 /** LINE → us. Authenticated by the X-Line-Signature header; answers at once and translates in the background. */
 app.post('/api/line/webhook', async (c) => {
   const raw = await c.req.text();
-  if (!(await verifyLineSignature(c.env.LINE_MESSAGING_SECRET?.trim() ?? '', raw, c.req.header('x-line-signature')))) return c.json({ error: 'forbidden' }, 403);
+  const secret = c.env.LINE_MESSAGING_SECRET?.trim() ?? '';
+  const sig = c.req.header('x-line-signature');
+  if (!(await verifyLineSignature(secret, raw, sig))) {
+    c.executionCtx.waitUntil(noteHook(c.env, 'line', !secret ? 'no_secret' : !sig ? 'no_signature' : 'bad_signature', 0));
+    return c.json({ error: 'forbidden' }, 403);
+  }
   let body: unknown = null; try { body = JSON.parse(raw); } catch { /* empty verification ping */ }
   const events = parseLineEvents(body);
-  if (events.length) c.executionCtx.waitUntil(processLineEvents(c.env, events).catch((e) => console.error('line:', (e as Error).message)));
+  c.executionCtx.waitUntil((async () => {
+    try { if (events.length) await processLineEvents(c.env, events); await noteHook(c.env, 'line', 'ok', events.length); }
+    catch (e) { console.error('line:', (e as Error).message); await noteHook(c.env, 'line', 'processing_error', events.length, (e as Error).message); }
+  })());
   return c.json({ ok: true });
 });
 
@@ -2326,10 +2352,16 @@ app.get('/api/whatsapp/webhook', (c) => {
 /** WhatsApp → us. Authenticated by X-Hub-Signature-256 (app secret); answers at once and translates in the background. */
 app.post('/api/whatsapp/webhook', async (c) => {
   const raw = await c.req.text();
-  if (!(await verifyWhatsAppSignature(c.env.WHATSAPP_APP_SECRET?.trim() ?? '', raw, c.req.header('x-hub-signature-256')))) return c.json({ error: 'forbidden' }, 403);
+  const waSecret = c.env.WHATSAPP_APP_SECRET?.trim() ?? '';
+  const waSig = c.req.header('x-hub-signature-256');
+  if (!(await verifyWhatsAppSignature(waSecret, raw, waSig))) {
+    c.executionCtx.waitUntil(noteHook(c.env, 'whatsapp', !waSecret ? 'no_secret' : !waSig ? 'no_signature' : 'bad_signature', 0));
+    return c.json({ error: 'forbidden' }, 403);
+  }
   let body: unknown = null; try { body = JSON.parse(raw); } catch { /* not JSON */ }
   const events = parseWhatsAppEvents(body);
-  if (events.length) c.executionCtx.waitUntil((async () => {
+  c.executionCtx.waitUntil((async () => {
+    await noteHook(c.env, 'whatsapp', 'ok', events.length);
     for (const ev of events) {
       await ingestMessage(c.env, { contactId: ev.contactId, name: ev.name, messageId: ev.messageId, kind: ev.type, ...(ev.type === 'text' ? { text: ev.text } : { audio: () => whatsappAudio(c.env, ev.mediaId) }) })
         .catch((e) => console.error('whatsapp:', (e as Error).message));
@@ -2338,12 +2370,13 @@ app.post('/api/whatsapp/webhook', async (c) => {
   return c.json({ ok: true });
 });
 
-app.get('/api/line/status', need(ADMINS), (c) => {
+app.get('/api/line/status', need(ADMINS), async (c) => {
   const origin = new URL(c.req.url).origin;
+  const [lineLast, waLast] = await Promise.all([lastHook(c.env, 'line'), lastHook(c.env, 'whatsapp')]);
   return c.json({
     ai: aiConfigured(c.env), audio: !!c.env.GEMINI_API_KEY?.trim(),
-    line: { configured: lineMessagingConfigured(c.env), webhook: `${origin}/api/line/webhook` },
-    whatsapp: { configured: whatsappConfigured(c.env), webhook: `${origin}/api/whatsapp/webhook` },
+    line: { configured: lineMessagingConfigured(c.env), webhook: `${origin}/api/line/webhook`, last: lineLast },
+    whatsapp: { configured: whatsappConfigured(c.env), webhook: `${origin}/api/whatsapp/webhook`, last: waLast },
   });
 });
 
