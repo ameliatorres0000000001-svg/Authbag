@@ -90,7 +90,7 @@ export default function Dashboard() {
           {pickOpen && (
             <div className="relative mt-3 border-t border-gold/20 pt-3">
               <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{t('bg.title')}</div>
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5">
                 {SCENES.map((k) => (
                   <button key={k} type="button" onClick={() => { setScene(k); setPickOpen(false); }} aria-pressed={scene === k}
                     className={`overflow-hidden rounded-xl border-2 text-center ${scene === k ? 'border-gold' : 'border-transparent'}`}>
@@ -124,7 +124,7 @@ export default function Dashboard() {
             </header>
             {pickOpen && (
               <div className="rounded-2xl border border-gold/25 bg-surface-card p-3">
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5">
                   {SCENES.map((k) => (
                     <button key={k} type="button" onClick={() => { setScene(k); setPickOpen(false); }} aria-pressed={scene === k}
                       className={`overflow-hidden rounded-xl border-2 text-center ${scene === k ? 'border-gold' : 'border-transparent'}`}>

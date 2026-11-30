@@ -433,6 +433,7 @@ const D: Record<string, { km: string; en: string }> = {
   'us.f.skill_draft': { km: 'Skill AI (រៀបចំ)', en: 'AI skill drafts' },
   'us.f.skill_test': { km: 'Skill AI (សាកល្បង)', en: 'AI skill tests' },
   'admin.tab.skills': { km: 'Skill AI', en: 'AI skills' },
+  'bg.cosmos': { km: 'ផ្កាយរាត្រី', en: 'Night sky' },
   'bg.obsidian': { km: 'ខ្មៅស្ងប់', en: 'Obsidian' },
   'home.pillScan': { km: 'ស្កេនពិនិត្យកាបូប', en: 'Scan a bag' },
   'home.pillPaint': { km: 'គណនារូបមន្តថ្នាំពណ៌', en: 'Paint recipe' },
