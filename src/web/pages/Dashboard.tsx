@@ -38,10 +38,10 @@ const Svg = ({ d, className = 'h-5 w-5' }: { d: string; className?: string }) =>
 /** The night-storm picture behind the Home title: it turns very slowly (transform only; still on lite phones / reduced motion) under a veil so the white text reads. */
 function Banner({ children, tall = false, className = '' }: { children: React.ReactNode; tall?: boolean; className?: string }) {
   return (
-    <div className={`hz-rise-in relative overflow-hidden rounded-3xl border border-white/15 shadow-[0_18px_50px_-24px_rgba(150,90,230,0.7)] ${className}`} style={{ minHeight: tall ? 210 : 132 }}>
+    <div className={`hz-rise-in relative overflow-hidden rounded-3xl border border-white/15 shadow-[0_18px_50px_-26px_rgba(190,120,240,0.55)] ${className}`} style={{ minHeight: tall ? 210 : 132 }}>
       <img src="/galaxy/vortex.webp" alt="" aria-hidden className="hz-anim hz-banner-pic absolute left-1/2 top-1/2 max-w-none" width={900} height={900}
         style={{ width: 'max(140%, 560px)' }} />
-      <div aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(10,6,28,0.15), rgba(10,6,28,0.55) 70%, rgba(15,11,32,0.82))' }} />
+      <div aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.12), rgba(0,0,0,0.5) 70%, rgba(5,5,7,0.9))' }} />
       <div className="relative text-white">{children}</div>
     </div>
   );

@@ -61,7 +61,7 @@ export default function Galaxy({ calm = false, scene = 'galaxy' }: { calm?: bool
   // the star gradients are long strings: build them once, not on every re-render of the page above
   const sky = useMemo(() => layers.map(([n0, size, seed]) => stars(calm || lite ? Math.round(n0 / (lite ? 3 : 2)) : n0, size, seed)), [calm, lite]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={root} aria-hidden className={`pointer-events-none fixed inset-0 overflow-hidden ${calm ? 'galaxy-calm' : ''}`} style={{ contain: 'strict', background: 'radial-gradient(130% 90% at 50% 0%, #120c22 0%, #06050c 45%, #000 100%)' }}>
+    <div ref={root} aria-hidden className={`pointer-events-none fixed inset-0 overflow-hidden ${calm ? 'galaxy-calm' : ''}`} style={{ contain: 'strict', background: 'radial-gradient(130% 90% at 50% 0%, #0d0a14 0%, #050507 45%, #000 100%)' }}>
       <style>{`
         @keyframes hz-pan { from { transform: scale(1) translate(0,0) } to { transform: scale(1.14) translate(-2.5%,-3.5%) } }
         @keyframes hz-glow { from { opacity: .55; transform: scale(.95) } to { opacity: 1; transform: scale(1.05) } }
