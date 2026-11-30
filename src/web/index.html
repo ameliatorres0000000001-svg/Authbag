@@ -14,7 +14,7 @@
       var light = m === 'light' || (m === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
       if (light) document.documentElement.setAttribute('data-theme', 'light');
       if (!light) document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').setAttribute('content', 'black-translucent');
-      document.querySelector('meta[name=theme-color]').setAttribute('content', light ? '#FCF1F2' : '#0F0B20');
+      document.querySelector('meta[name=theme-color]').setAttribute('content', light ? '#FCF1F2' : '#050507');
     } catch (e) {} })();
   </script>
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
