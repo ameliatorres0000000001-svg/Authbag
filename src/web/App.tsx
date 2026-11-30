@@ -34,6 +34,7 @@ import EntrupyGuide from './pages/EntrupyGuide.tsx';
 import Verify from './pages/Verify.tsx';
 import VerifyRequest from './pages/VerifyRequest.tsx';
 import Trends from './pages/Trends.tsx';
+import { SHOW_MARKET } from './features.ts';
 import Translate from './pages/Translate.tsx';
 import Restore from './pages/Restore.tsx';
 import RestoreLesson from './pages/RestoreLesson.tsx';
@@ -54,7 +55,7 @@ const NAV: [string, string][] = [
   ['/', 'dashboard'], ['/check', 'check.title'], ['/paint', 'paint.title'], ['/verify', 'nav.verify'], ['/chat', 'tab.chat'],
 ];
 // secondary pages, under "More" in the desktop menu
-const NAV_MORE: [string, string][] = [['/authenticity', 'home.authentic'], ['/trends', 'home.trends'], ['/datecode', 'datecode'], ['/check/nfc', 'nav.nfc']];
+const NAV_MORE: [string, string][] = ([['/authenticity', 'home.authentic'], ['/trends', 'home.trends'], ['/datecode', 'datecode'], ['/check/nfc', 'nav.nfc']] as [string, string][]).filter(([to]) => SHOW_MARKET || to !== '/trends');
 
 /** Hidden entry to the admin panel: 5 taps on the logo within 3 s. Only a shortcut; the server enforces roles. */
 function useSecretTaps(onUnlock: () => void, taps = 5, windowMs = 3000) {
@@ -151,7 +152,7 @@ export default function App() {
           {guest && !publicPath ? <SignInGate /> : (
           <Routes>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/trends" element={<Trends />} />
+            <Route path="/trends" element={SHOW_MARKET ? <Trends /> : <Navigate to="/" replace />} />
             <Route path="/paint" element={<Paint />} />
             <Route path="/subscribe" element={<Membership />} />
             <Route path="/repair" element={<Repair />} />

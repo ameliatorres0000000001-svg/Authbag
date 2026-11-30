@@ -16,6 +16,7 @@ import CareAdmin from '../CareAdmin.tsx';
 import { MembershipSettingsCard, PaymentsCard, UsageCard } from '../MemberAdmin.tsx';
 import PaintAdmin from '../PaintAdmin.tsx';
 import SkillsAdmin from '../SkillsAdmin.tsx';
+import { SHOW_LEADS, SHOW_MARKET } from '../features.ts';
 import LeadsAdmin from '../Leads.tsx';
 import LineInbox from '../LineInbox.tsx';
 import AdminTools, { AiCheck, AiTrackCard, ContactAdmin, ExpertReviewCard, ExpertsCard, NotifyCard, VerifyQueue } from '../AdminTools.tsx';
@@ -49,7 +50,7 @@ export default function AdminPanel() {
   };
 
   const admin = ADMIN_ROLES.includes(me.role);
-  const tabs = ([['today', '📥'], ['leads', '🎯'], ['line', '💬'], ['skills', '🧠'], ['library', '📚'], ['paint', '🎨'], ['market', '📈'], ['settings', '⚙️']] as const).filter(([k]) => admin || k === 'today' || k === 'leads' || k === 'skills' || k === 'library' || k === 'settings');
+  const tabs = ([['today', '📥'], ['leads', '🎯'], ['line', '💬'], ['skills', '🧠'], ['library', '📚'], ['paint', '🎨'], ['market', '📈'], ['settings', '⚙️']] as const).filter(([k]) => (k !== 'leads' || SHOW_LEADS) && (k !== 'market' || SHOW_MARKET)).filter(([k]) => admin || k === 'today' || k === 'leads' || k === 'skills' || k === 'library' || k === 'settings');
   const asked = sp.get('tab');
   const tab = tabs.some(([k]) => k === asked) ? asked! : 'today';
 
