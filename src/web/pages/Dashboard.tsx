@@ -35,6 +35,18 @@ const Svg = ({ d, className = 'h-5 w-5' }: { d: string; className?: string }) =>
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
 );
 
+/** The night-storm picture behind the Home title: it turns very slowly (transform only; still on lite phones / reduced motion) under a veil so the white text reads. */
+function Banner({ children, tall = false, className = '' }: { children: React.ReactNode; tall?: boolean; className?: string }) {
+  return (
+    <div className={`hz-rise-in relative overflow-hidden rounded-3xl border border-white/15 shadow-[0_18px_50px_-24px_rgba(150,90,230,0.7)] ${className}`} style={{ minHeight: tall ? 210 : 132 }}>
+      <img src="/galaxy/vortex.webp" alt="" aria-hidden className="hz-anim hz-banner-pic absolute left-1/2 top-1/2 max-w-none" width={900} height={900}
+        style={{ width: 'max(140%, 560px)' }} />
+      <div aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(10,6,28,0.15), rgba(10,6,28,0.55) 70%, rgba(15,11,32,0.82))' }} />
+      <div className="relative text-white">{children}</div>
+    </div>
+  );
+}
+
 /**
  * Anajak Bag: an AI work assistant for second-hand bag vendors (Aran / Rong Kluea).
  * Home, on the install screen's galaxy (calm): this month's fast-selling models, then (for staff) customers found on
@@ -59,19 +71,16 @@ export default function Dashboard() {
       <div className="home-glass relative mx-auto max-w-5xl space-y-5 px-4 pb-8 pt-4 md:px-8">
         {!bento && (<>
         {/* hero: the logo on a breathing gold halo and the line of what the app is (ink / muted, so it also reads on the ivory light theme) */}
-        <header className="hz-rise-in relative overflow-hidden rounded-3xl border border-gold/25 p-3.5 pr-3"
-          style={{ background: 'linear-gradient(135deg, rgba(242,202,80,0.14), rgba(255,255,255,0.04) 55%, rgba(108,64,170,0.12))', WebkitBackdropFilter: 'blur(10px)', backdropFilter: 'blur(10px)' }}>
-          <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full" style={{ background: 'radial-gradient(circle, rgba(242,202,80,0.28), transparent 68%)' }} />
-          <div className="relative flex items-center gap-3.5">
+        <Banner tall className="p-3.5 pr-3"><header className="relative"><div className="relative flex items-center gap-3.5">
             <span className="relative flex h-14 w-14 shrink-0 items-center justify-center">
-              <span aria-hidden className="hz-anim absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, rgba(242,202,80,0.55), transparent 70%)', animation: 'hz-pulse 3.6s ease-in-out infinite' }} />
+              <span aria-hidden className="hz-anim absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, rgba(228,152,238,0.55), transparent 70%)', animation: 'hz-pulse 3.6s ease-in-out infinite' }} />
               <span aria-hidden className="hz-anim absolute inset-[3px] rounded-[1.1rem] border border-gold/50" style={{ animation: 'hz-float 5s ease-in-out infinite' }} />
-              <img src="/icons/icon-192.png" alt="" width={46} height={46} className="relative rounded-2xl shadow-[0_6px_20px_-4px_rgba(242,202,80,0.6)]" />
+              <img src="/icons/icon-192.png" alt="" width={46} height={46} className="relative rounded-2xl shadow-[0_6px_20px_-4px_rgba(228,152,238,0.6)]" />
             </span>
             <div className="min-w-0">
               <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-gold">Anajak Bag</div>
-              <h1 className="mt-0.5 font-serif text-[19px] font-medium leading-snug text-ink">{t('home.headline')}</h1>
-              <p className="mt-1 text-xs leading-snug text-muted">{t('home.sub')}</p>
+              <h1 className="mt-0.5 font-serif text-[19px] font-medium leading-snug text-white">{t('home.headline')}</h1>
+              <p className="mt-1 text-xs leading-snug text-white/75">{t('home.sub')}</p>
             </div>
           </div>
           {/* quick actions: straight into the two things vendors do most */}
@@ -109,20 +118,20 @@ export default function Dashboard() {
               </div>
             </div>
           )}
-        </header>
+        </header></Banner>
         </>)}
         {bento && (
           <>
             {/* bento: a slim title bar, then one big scan tile and small tiles */}
-            <header className="hz-rise-in flex items-center gap-3 px-1">
-              <img src="/icons/icon-192.png" alt="" width={40} height={40} className="rounded-xl shadow-[0_6px_20px_-4px_rgba(242,202,80,0.6)]" />
+            <Banner tall className="p-4"><header className="flex items-center gap-3">
+              <img src="/icons/icon-192.png" alt="" width={44} height={44} className="rounded-xl shadow-[0_6px_20px_-4px_rgba(228,152,238,0.6)]" />
               <div className="min-w-0 flex-1">
                 <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-gold">Anajak Bag</div>
-                <h1 className="truncate font-serif text-[18px] leading-snug text-ink">{t('home.headline')}</h1>
+                <h1 className="truncate font-serif text-[18px] leading-snug text-white">{t('home.headline')}</h1>
               </div>
               <button type="button" aria-label={t('bg.title')} aria-expanded={pickOpen} onClick={() => setPickOpen((v) => !v)}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-black/25 text-gold backdrop-blur"><Icon name="palette" size={16} /></button>
-            </header>
+            </header></Banner>
             {pickOpen && (
               <div className="rounded-2xl border border-gold/25 bg-surface-card p-3">
                 <div className="grid grid-cols-3 gap-1.5">
@@ -144,8 +153,8 @@ export default function Dashboard() {
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Link to="/check" className="hz-rise-in col-span-2 flex items-center gap-4 rounded-3xl border border-gold/40 p-5 shadow-[0_14px_44px_-20px_rgba(242,202,80,0.55)]"
-                style={{ background: 'linear-gradient(120deg, rgba(242,202,80,0.30), rgba(242,202,80,0.06) 70%)' }}>
+              <Link to="/check" className="hz-rise-in col-span-2 flex items-center gap-4 rounded-3xl border border-gold/40 p-5 shadow-[0_14px_44px_-20px_rgba(228,152,238,0.55)]"
+                style={{ background: 'linear-gradient(120deg, rgba(228,152,238,0.30), rgba(228,152,238,0.06) 70%)' }}>
                 <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gold text-surface"><Svg d={ICON.scan} className="h-8 w-8" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-serif text-[20px] leading-tight text-ink">{t('home.pillScan')}</span>
@@ -177,7 +186,7 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 gap-3">
             {([['/verify', 'nav.verify', ICON.trend]] as const).map(([to, title, icon], i) => (
               <Link key={to} to={to} style={{ animationDelay: `${i * 90}ms` }} className="hz-rise-in flex items-center gap-3 rounded-2xl border border-gold/20 bg-surface-card p-3.5 transition hover:border-gold/60">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-gold shadow-[0_0_18px_-4px_rgba(242,202,80,0.55)]"><Svg d={icon} className="h-5 w-5" /></span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-gold shadow-[0_0_18px_-4px_rgba(228,152,238,0.55)]"><Svg d={icon} className="h-5 w-5" /></span>
                 <span className="flex min-w-0 flex-1 items-center justify-between gap-1 text-[13px] font-semibold leading-snug">{t(title)}<span aria-hidden className="text-gold">→</span></span>
               </Link>
             ))}

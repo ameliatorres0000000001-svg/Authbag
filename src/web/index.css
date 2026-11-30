@@ -7,19 +7,19 @@
      selected), so every screen follows without edits. Berry is a plum-leaning magenta, kept away from the red that means
      "counterfeit" and the green that means "verified". Dark = "Berry Night" (the theme when data-theme is not set). */
   :root {
-    --c-surface: 23 13 18;
-    --c-surface-card: 35 19 25;
-    --c-surface-canvas: 29 16 22;
-    --c-surface-low: 44 26 34;
-    --c-surface-high: 61 37 48;
-    --c-charcoal: 10 5 8;
-    --c-ink: 251 239 242;
-    --c-muted: 191 160 171;
-    --c-hairline: 58 36 48;
-    --c-strong: 90 58 72;
-    --c-gold: 242 155 192;
-    --c-gold-light: 58 32 48;
-    --c-on-gold: 42 14 27;
+    --c-surface: 15 11 32;
+    --c-surface-card: 25 18 48;
+    --c-surface-canvas: 20 14 40;
+    --c-surface-low: 32 24 62;
+    --c-surface-high: 48 36 88;
+    --c-charcoal: 7 5 18;
+    --c-ink: 244 240 252;
+    --c-muted: 176 166 206;
+    --c-hairline: 56 44 98;
+    --c-strong: 90 72 150;
+    --c-gold: 228 152 238;
+    --c-gold-light: 48 32 80;
+    --c-on-gold: 36 12 50;
     --c-verified: 74 190 120;
     --c-verified-bg: 16 38 27;
     --c-counterfeit: 240 96 96;
@@ -101,11 +101,16 @@
 [data-theme='light'] .galaxy-calm { display: none; }
 :root:not([data-theme='light']) .home-glass .bg-surface-card,
 :root:not([data-theme='light']) .home-glass .from-surface-card {
-  background: rgba(16, 16, 18, 0.86);
-  border-color: rgb(var(--c-hairline));
+  /* frosted glass over the night picture: violet tint, a light top edge, the picture softly blurred behind */
+  background: linear-gradient(160deg, rgba(60, 44, 118, 0.42), rgba(18, 12, 42, 0.62));
+  border-color: rgba(190, 160, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
 }
+:root[data-fx='lite']:not([data-theme='light']) .home-glass .bg-surface-card { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(24, 17, 48, 0.88); }
 :root:not([data-theme='light']) .home-glass a.bg-surface-card:hover,
-:root:not([data-theme='light']) .home-glass a.bg-surface-card:active { border-color: rgb(var(--c-strong)); }
+:root:not([data-theme='light']) .home-glass a.bg-surface-card:active { border-color: rgba(228, 152, 238, 0.6); }
 
 /*
  * iPhone (Safari and the installed app).
@@ -122,3 +127,9 @@ body { overscroll-behavior-y: none; }
 @media (pointer: coarse) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea, .input, :lang(km) .input { font-size: 16px; }
 }
+
+/* Home banner: the storm picture turns once in four minutes (transform only) */
+@keyframes hz-banner-turn { from { transform: translate(-50%, -50%) rotate(0deg) } to { transform: translate(-50%, -50%) rotate(360deg) } }
+.hz-banner-pic { transform: translate(-50%, -50%); animation: hz-banner-turn 240s linear infinite; will-change: transform; }
+:root[data-fx='lite'] .hz-banner-pic { animation: none; will-change: auto; }
+@media (prefers-reduced-motion: reduce) { .hz-banner-pic { animation: none; } }
