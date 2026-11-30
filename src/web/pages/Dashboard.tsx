@@ -35,13 +35,13 @@ const Svg = ({ d, className = 'h-5 w-5' }: { d: string; className?: string }) =>
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
 );
 
-/** The night-storm picture behind the Home title: it turns very slowly (transform only; still on lite phones / reduced motion) under a veil so the white text reads. */
+/** The night-sky picture behind the Home title: it turns very slowly (transform only; still on lite phones / reduced motion) under a veil so the white text reads. */
 function Banner({ children, tall = false, className = '' }: { children: React.ReactNode; tall?: boolean; className?: string }) {
   return (
-    <div className={`hz-rise-in relative overflow-hidden rounded-3xl border border-white/15 shadow-[0_18px_50px_-26px_rgba(190,120,240,0.55)] ${className}`} style={{ minHeight: tall ? 210 : 132 }}>
-      <img src="/galaxy/vortex.webp" alt="" aria-hidden className="hz-anim hz-banner-pic absolute left-1/2 top-1/2 max-w-none" width={900} height={900}
+    <div className={`hz-rise-in relative overflow-hidden rounded-3xl border border-gold/35 shadow-[0_18px_50px_-26px_rgba(214,178,92,0.40)] ${className}`} style={{ minHeight: tall ? 210 : 132 }}>
+      <img src="/galaxy/cosmos.webp" alt="" aria-hidden className="hz-anim hz-banner-pic absolute left-1/2 top-1/2 max-w-none" width={900} height={900}
         style={{ width: 'max(140%, 560px)' }} />
-      <div aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.12), rgba(0,0,0,0.5) 70%, rgba(5,5,7,0.9))' }} />
+      <div aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0.55) 70%, rgba(7,6,5,0.92))' }} />
       <div className="relative text-white">{children}</div>
     </div>
   );
@@ -73,9 +73,9 @@ export default function Dashboard() {
         {/* hero: the logo on a breathing gold halo and the line of what the app is (ink / muted, so it also reads on the ivory light theme) */}
         <Banner tall className="p-3.5 pr-3"><header className="relative"><div className="relative flex items-center gap-3.5">
             <span className="relative flex h-14 w-14 shrink-0 items-center justify-center">
-              <span aria-hidden className="hz-anim absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, rgba(228,152,238,0.55), transparent 70%)', animation: 'hz-pulse 3.6s ease-in-out infinite' }} />
+              <span aria-hidden className="hz-anim absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, rgba(214,178,92,0.55), transparent 70%)', animation: 'hz-pulse 3.6s ease-in-out infinite' }} />
               <span aria-hidden className="hz-anim absolute inset-[3px] rounded-[1.1rem] border border-gold/50" style={{ animation: 'hz-float 5s ease-in-out infinite' }} />
-              <img src="/icons/icon-192.png" alt="" width={46} height={46} className="relative rounded-2xl shadow-[0_6px_20px_-4px_rgba(228,152,238,0.6)]" />
+              <img src="/icons/icon-192.png" alt="" width={46} height={46} className="relative rounded-2xl shadow-[0_6px_20px_-4px_rgba(214,178,92,0.6)]" />
             </span>
             <div className="min-w-0">
               <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-gold">Anajak Bag</div>
@@ -124,7 +124,7 @@ export default function Dashboard() {
           <>
             {/* bento: a slim title bar, then one big scan tile and small tiles */}
             <Banner tall className="p-4"><header className="flex items-center gap-3">
-              <img src="/icons/icon-192.png" alt="" width={44} height={44} className="rounded-xl shadow-[0_6px_20px_-4px_rgba(228,152,238,0.6)]" />
+              <img src="/icons/icon-192.png" alt="" width={44} height={44} className="rounded-xl shadow-[0_6px_20px_-4px_rgba(214,178,92,0.6)]" />
               <div className="min-w-0 flex-1">
                 <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-gold">Anajak Bag</div>
                 <h1 className="truncate font-serif text-[18px] leading-snug text-white">{t('home.headline')}</h1>
@@ -153,8 +153,8 @@ export default function Dashboard() {
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Link to="/check" className="hz-rise-in col-span-2 flex items-center gap-4 rounded-3xl border border-gold/40 p-5 shadow-[0_14px_44px_-20px_rgba(228,152,238,0.55)]"
-                style={{ background: 'linear-gradient(120deg, rgba(228,152,238,0.30), rgba(228,152,238,0.06) 70%)' }}>
+              <Link to="/check" className="hz-rise-in col-span-2 flex items-center gap-4 rounded-3xl border border-gold/40 p-5 shadow-[0_14px_44px_-20px_rgba(214,178,92,0.55)]"
+                style={{ background: 'linear-gradient(120deg, rgba(214,178,92,0.30), rgba(214,178,92,0.06) 70%)' }}>
                 <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gold text-surface"><Svg d={ICON.scan} className="h-8 w-8" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-serif text-[20px] leading-tight text-ink">{t('home.pillScan')}</span>
@@ -186,7 +186,7 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 gap-3">
             {([['/verify', 'nav.verify', ICON.trend]] as const).map(([to, title, icon], i) => (
               <Link key={to} to={to} style={{ animationDelay: `${i * 90}ms` }} className="hz-rise-in flex items-center gap-3 rounded-2xl border border-gold/20 bg-surface-card p-3.5 transition hover:border-gold/60">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-gold shadow-[0_0_18px_-4px_rgba(228,152,238,0.55)]"><Svg d={icon} className="h-5 w-5" /></span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-gold shadow-[0_0_18px_-4px_rgba(214,178,92,0.55)]"><Svg d={icon} className="h-5 w-5" /></span>
                 <span className="flex min-w-0 flex-1 items-center justify-between gap-1 text-[13px] font-semibold leading-snug">{t(title)}<span aria-hidden className="text-gold">→</span></span>
               </Link>
             ))}

@@ -1,16 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Anajak Bag: a handbag whose body is the letter A (the opening is the crossbar), a lilac-to-orchid mark on black -->
-  <defs>
-    <linearGradient id="mark" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fff1ff"/><stop offset="0.35" stop-color="#eeb4f6"/><stop offset="0.7" stop-color="#c68cf2"/><stop offset="1" stop-color="#9b7cf0"/></linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.82" r="0.55"><stop offset="0" stop-color="#b86cf0" stop-opacity="0.30"/><stop offset="1" stop-color="#b86cf0" stop-opacity="0"/></radialGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="#050507"/>
-  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
-  <rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="url(#mark)" stroke-opacity="0.35" stroke-width="3"/>
+  <!-- Anajak Bag: a letter A inside a stitched seal, a bag handle on top (champagne gold on black) -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe9b0"/><stop offset="0.5" stop-color="#d9b25a"/><stop offset="1" stop-color="#f3d98a"/></linearGradient>
+  <radialGradient id="glow" cx="0.5" cy="0.55" r="0.55"><stop offset="0" stop-color="#d9b25a" stop-opacity="0.18"/><stop offset="1" stop-color="#d9b25a" stop-opacity="0"/></radialGradient></defs>
+  <rect width="512" height="512" rx="112" fill="#070605"/><rect width="512" height="512" rx="112" fill="url(#glow)"/>
   <g>
-    <path d="M204 206 C204 138 308 138 308 206" fill="none" stroke="url(#mark)" stroke-width="16" stroke-linecap="round"/>
-    <path d="M178 206 H334 Q346 206 349 218 L388 366 Q392 384 374 384 H138 Q120 384 124 366 L163 218 Q166 206 178 206 Z" fill="url(#mark)"/>
-    <path d="M256 250 L214 350 M256 250 L298 350 M228 316 H284" fill="none" stroke="#050507" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M388 128 L396 152 L420 160 L396 168 L388 192 L380 168 L356 160 L380 152 Z" fill="url(#mark)"/>
+    <circle cx="256" cy="272" r="170" fill="none" stroke="url(#g)" stroke-width="6" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="256" cy="272" r="140" fill="none" stroke="url(#g)" stroke-width="3" stroke-opacity=".5"/>
+    <path d="M214 144 C214 88 298 88 298 144" fill="none" stroke="url(#g)" stroke-width="14" stroke-linecap="round"/>
+    <text x="256" y="334" text-anchor="middle" font-family="'EB Garamond', Georgia, 'Times New Roman', serif" font-size="190" font-weight="600" fill="url(#g)">A</text>
   </g>
 </svg>
