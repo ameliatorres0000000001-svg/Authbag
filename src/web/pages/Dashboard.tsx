@@ -8,6 +8,7 @@ import Timeline from '../Timeline.tsx';
 import { LeadsHome } from '../Leads.tsx';
 import { ChatHome } from '../LineInbox.tsx';
 import { TranslateHome } from './Translate.tsx';
+import { SHOW_LEADS, SHOW_MARKET } from '../features.ts';
 import TrendShowcase from '../TrendShowcase.tsx';
 import Galaxy from '../Galaxy.tsx';
 import { SCENES, SCENE_PIC, useHomeScene, useHomeLayout } from '../homeTheme.ts';
@@ -163,10 +164,10 @@ export default function Dashboard() {
         )}
 
         {/* this month's fast sellers first: what vendors look at every day */}
-        <TrendShowcase market={market} />
+        {SHOW_MARKET && <TrendShowcase market={market} />}
 
         {/* staff: customers found on TikTok */}
-        <LeadsHome />
+        {SHOW_LEADS && <LeadsHome />}
         <ChatHome />
         <TranslateHome />
 

@@ -5,6 +5,7 @@ import { useI18n } from '../i18n.tsx';
 import LangPicker from '../LangPicker.tsx';
 import { isIos, isStandalone, markInstallSeen, useInstallPrompt } from '../pwa.ts';
 import { api } from '../api.ts';
+import { SHOW_MARKET } from '../features.ts';
 import { COUNTRIES, FLAG, modelImageUrl, monthLabel, type Country, type Overview, type TrendRow } from '../Market.tsx';
 
 // Night palette on the live galaxy: cream type, champagne gold, dark glass cards
@@ -64,6 +65,7 @@ export default function Install() {
           <p className="max-w-[20rem] text-[13.5px] leading-snug" style={{ color: C.muted }}>{t('install.sub')}</p>
         </header>
 
+        {SHOW_MARKET && (<>
         {/* 2 · one top brand + model per country */}
         <section className="mt-4 flex min-h-0 flex-1 flex-col" aria-labelledby="top-h">
           <div className="mb-2.5 flex flex-none items-end justify-between gap-3 border-b pb-1.5" style={{ borderColor: C.line }}>
@@ -78,6 +80,7 @@ export default function Install() {
           </Carousel>
           <p className="mt-1.5 flex-none text-center text-[10px] leading-snug" style={{ color: '#8F889C' }}>{t('install.dataNote')}</p>
         </section>
+        </>)}
 
         {/* 3 · install */}
         <section className="flex-none pt-3" aria-label={t('install.installTitle')}>
