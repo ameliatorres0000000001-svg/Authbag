@@ -21,7 +21,9 @@ import { LEATHERS, LEATHER_KEYS, isLeather } from '../shared/leathers.ts';
 import { evidenceFor, handleFromInput, profileUrl } from '../shared/leads.ts';
 import { STEP_ICONS, UI_VOICE_KEYS } from '../shared/voiceKeys.ts';
 import { customerPrecheck, noVerdict, noVerdictKm, parseAiReview, trackRecord } from '../shared/aiReview.ts';
+import { INBOX_LABELS, INBOX_STATUSES, effectiveStatus, parseLabels, snoozeUntil } from '../shared/inbox.ts';
 import { ENGINE_VERSION, decideAsi, parseAsi, type ReferenceKind } from '../shared/asi.ts';
+import { INBOX_LABELS, INBOX_STATUSES, effectiveStatus, parseLabels, snoozeUntil } from '../shared/inbox.ts';
 import { GUIDE_VERSION, guideFor, isCurrentGuide } from '../shared/pointGuide.ts';
 import { dealerGuideText } from '../shared/dealerGuide.ts';
 import { lineAudio, lineDisplayName, lineMessagingConfigured, linePush, parseLineEvents, verifyLineSignature } from './line.ts';
@@ -2325,7 +2327,7 @@ async function ingestMessage(env: AppEnv['Bindings'], x: { contactId: string; na
   await env.DB.batch([
     env.DB.prepare('INSERT OR IGNORE INTO line_messages (id, line_user_id, role, content, kind, lang, translated) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(id, x.contactId, 'user', content.slice(0, 5000), x.kind, lang, translated),
-    env.DB.prepare("UPDATE line_contacts SET messages = messages + 1, needs_staff = 1, last_message_at = ?, lang = COALESCE(?, lang) WHERE line_user_id = ?").bind(nowIso(), lang, x.contactId),
+    env.DB.prepare("UPDATE line_contacts SET messages = messages + 1, needs_staff = 1, last_message_at = ?, lang = COALESCE(?, lang), status = 'open', snoozed_until = NULL WHERE line_user_id = ?").bind(nowIso(), lang, x.contactId),
   ]);
 }
 
@@ -2381,18 +2383,43 @@ app.get('/api/line/status', need(ADMINS), async (c) => {
 });
 
 app.get('/api/line/contacts', need(ADMINS), async (c) => {
-  const rows = (await c.env.DB.prepare(`SELECT k.line_user_id AS id, k.display_name, k.lang, k.needs_staff, k.followed, k.last_message_at,
+  const rows = (await c.env.DB.prepare(`SELECT k.line_user_id AS id, k.display_name, k.lang, k.needs_staff, k.followed, k.last_message_at, k.status, k.snoozed_until, k.labels,
       (SELECT COALESCE(m.translated, m.content) FROM line_messages m WHERE m.line_user_id = k.line_user_id ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_text
-    FROM line_contacts k WHERE k.role = 'customer' AND k.last_message_at IS NOT NULL ORDER BY k.needs_staff DESC, k.last_message_at DESC LIMIT 100`).all()).results;
-  return c.json({ contacts: rows });
+    FROM line_contacts k WHERE k.role = 'customer' AND k.last_message_at IS NOT NULL ORDER BY k.needs_staff DESC, k.last_message_at DESC LIMIT 200`).all()).results as Array<Record<string, unknown>>;
+  return c.json({ contacts: rows.map(({ snoozed_until, labels, status, ...r }) => ({ ...r, status: effectiveStatus(status as string, snoozed_until as string | null), snoozed_until, labels: parseLabels(labels as string | null) })) });
 });
 
 app.get('/api/line/contacts/:id/messages', need(ADMINS), async (c) => {
   const id = c.req.param('id');
-  const contact = await c.env.DB.prepare('SELECT line_user_id AS id, display_name, lang, needs_staff, followed FROM line_contacts WHERE line_user_id = ? AND role = ?').bind(id, 'customer').first();
+  const contact = await c.env.DB.prepare('SELECT line_user_id AS id, display_name, lang, needs_staff, followed, status, snoozed_until, labels FROM line_contacts WHERE line_user_id = ? AND role = ?').bind(id, 'customer').first<Record<string, unknown>>();
   if (!contact) return c.json({ error: 'not_found' }, 404);
   const rows = (await c.env.DB.prepare('SELECT id, role, content, kind, lang, translated, created_at FROM line_messages WHERE line_user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 100').bind(id).all()).results.reverse();
-  return c.json({ contact, messages: rows });
+  const notes = (await c.env.DB.prepare('SELECT n.id, n.content, n.created_at, u.name AS by_name FROM line_notes n LEFT JOIN users u ON u.id = n.created_by WHERE n.line_user_id = ? ORDER BY n.created_at DESC LIMIT 50').bind(id).all()).results.reverse();
+  const { snoozed_until, labels, status, ...rest } = contact;
+  return c.json({ contact: { ...rest, status: effectiveStatus(status as string, snoozed_until as string | null), snoozed_until, labels: parseLabels(labels as string | null) }, messages: rows, notes });
+});
+
+/** Shared-inbox state: open / snoozed / closed and the labels. Only the team sees this; the customer is never told. */
+app.put('/api/line/contacts/:id/state', need(ADMINS), async (c) => {
+  const id = c.req.param('id');
+  const b = await parse(c, z.object({ status: z.enum(INBOX_STATUSES).optional(), snooze_hours: z.number().int().min(1).max(168).optional(), labels: z.array(z.enum(INBOX_LABELS)).max(4).optional() }));
+  if (!(await c.env.DB.prepare("SELECT 1 FROM line_contacts WHERE line_user_id = ? AND role = 'customer'").bind(id).first())) return c.json({ error: 'not_found' }, 404);
+  const sets: string[] = []; const vals: unknown[] = [];
+  if (b.status) { sets.push('status = ?', 'snoozed_until = ?'); vals.push(b.status, b.status === 'snoozed' ? snoozeUntil(b.snooze_hours ?? 24) : null); if (b.status === 'closed') { sets.push('needs_staff = 0'); } }
+  if (b.labels) { sets.push('labels = ?'); vals.push(JSON.stringify([...new Set(b.labels)])); }
+  if (sets.length) await c.env.DB.prepare(`UPDATE line_contacts SET ${sets.join(', ')} WHERE line_user_id = ?`).bind(...vals, id).run();
+  await audit(c.env, c.get('user').id, 'line.state', 'line_contact', isWhatsApp(id) ? null : id, { status: b.status ?? null, labels: b.labels?.length ?? null });
+  return c.json({ ok: true });
+});
+
+/** An internal note: visible to the team only, never sent to the customer. */
+app.post('/api/line/contacts/:id/note', need(ADMINS), async (c) => {
+  const id = c.req.param('id');
+  const b = await parse(c, z.object({ text: z.string().trim().min(1).max(2000) }));
+  if (!(await c.env.DB.prepare("SELECT 1 FROM line_contacts WHERE line_user_id = ? AND role = 'customer'").bind(id).first())) return c.json({ error: 'not_found' }, 404);
+  await c.env.DB.prepare('INSERT INTO line_notes (id, line_user_id, content, created_by) VALUES (?, ?, ?, ?)').bind(uid('ln_'), id, b.text, c.get('user').id).run();
+  await audit(c.env, c.get('user').id, 'line.note', 'line_contact', isWhatsApp(id) ? null : id, { chars: b.text.length });
+  return c.json({ ok: true });
 });
 
 /** Staff pick the customer's language when the AI could not tell (or got it wrong). */
@@ -4099,6 +4126,7 @@ export default {
   async scheduled(_event: ScheduledController, env: AppEnv['Bindings'], ctx: ExecutionContext) {
     // customer chats are kept 30 days, then deleted
     ctx.waitUntil(env.DB.prepare("DELETE FROM line_messages WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days')").run().catch(() => null));
+    ctx.waitUntil(env.DB.prepare("DELETE FROM line_notes WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days')").run().catch(() => null));
     ctx.waitUntil(asFeature('translate', () => translateBacklog(env)));
     ctx.waitUntil(asFeature('precheck', () => aiReviewBacklog(env)));
     // rewrite old reference guides in the current format, a few per run (Admin has a button to do it all now)
