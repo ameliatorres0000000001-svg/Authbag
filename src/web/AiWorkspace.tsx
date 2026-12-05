@@ -36,7 +36,7 @@ async function readAloud(text: string, locale: string): Promise<void> {
  * AI knows the job. The conversation stays on this screen only.
  */
 export default function AiWorkspace({ skill, context, chips = [], title, sub, full = false, disabled = false, inSheet = false }: {
-  skill: 'paint' | 'repair' | 'chat'; context?: unknown; chips?: string[]; title?: string; sub?: string; full?: boolean; disabled?: boolean; inSheet?: boolean;
+  skill: 'paint' | 'repair' | 'chat' | 'mentor'; context?: unknown; chips?: string[]; title?: string; sub?: string; full?: boolean; disabled?: boolean; inSheet?: boolean;
 }) {
   const { t, locale } = useI18n();
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -216,7 +216,7 @@ export default function AiWorkspace({ skill, context, chips = [], title, sub, fu
  * Standard floating "Ask AI" button (bottom right, above the tab bar) that opens the workbench as a bottom sheet.
  * The sheet stays mounted while closed, so the conversation is kept.
  */
-export function AskAiButton({ label, title, sub, ...ws }: { label: string; title: string; sub?: string; skill: 'paint' | 'repair' | 'chat'; context?: unknown; chips?: string[] }) {
+export function AskAiButton({ label, title, sub, ...ws }: { label: string; title: string; sub?: string; skill: 'paint' | 'repair' | 'chat' | 'mentor'; context?: unknown; chips?: string[] }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
