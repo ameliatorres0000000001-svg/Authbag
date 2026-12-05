@@ -12,7 +12,7 @@ export function applyTheme(mode: ThemeMode) {
   const light = mode === 'light' || (mode === 'auto' && window.matchMedia?.('(prefers-color-scheme: light)').matches);
   const root = document.documentElement;
   if (light) root.setAttribute('data-theme', 'light'); else root.removeAttribute('data-theme');
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#FCF1F2' : '#170D12');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#F4F6FB' : '#060B16');
 }
 
 /** The chosen mode, a setter that saves it, and live switching while "auto" when the phone changes day / night. */

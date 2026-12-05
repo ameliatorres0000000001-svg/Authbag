@@ -7,19 +7,19 @@
      selected), so every screen follows without edits. Berry is a plum-leaning magenta, kept away from the red that means
      "counterfeit" and the green that means "verified". Dark = "Berry Night" (the theme when data-theme is not set). */
   :root {
-    --c-surface: 7 6 5;
-    --c-surface-card: 18 16 13;
-    --c-surface-canvas: 12 11 9;
-    --c-surface-low: 26 24 19;
-    --c-surface-high: 40 37 30;
+    --c-surface: 6 11 22;
+    --c-surface-card: 15 23 48;
+    --c-surface-canvas: 10 16 34;
+    --c-surface-low: 20 29 56;
+    --c-surface-high: 31 42 76;
     --c-charcoal: 0 0 0;
-    --c-ink: 248 243 232;
-    --c-muted: 176 168 150;
-    --c-hairline: 46 41 32;
-    --c-strong: 86 78 58;
-    --c-gold: 214 178 92;
-    --c-gold-light: 46 38 20;
-    --c-on-gold: 26 19 6;
+    --c-ink: 232 236 248;
+    --c-muted: 138 147 173;
+    --c-hairline: 32 42 74;
+    --c-strong: 70 84 124;
+    --c-gold: 110 155 255;
+    --c-gold-light: 22 34 70;
+    --c-on-gold: 10 16 36;
     --c-verified: 74 190 120;
     --c-verified-bg: 16 38 27;
     --c-counterfeit: 240 96 96;
@@ -32,19 +32,19 @@
   }
   /* light — ivory paper, black-brown ink, deep gold accent; "auto" follows the phone (data-theme is set by index.html) */
   :root[data-theme='light'] {
-    --c-surface: 250 246 238;
+    --c-surface: 244 246 251;
     --c-surface-card: 255 255 255;
-    --c-surface-canvas: 244 238 226;
-    --c-surface-low: 238 230 214;
-    --c-surface-high: 228 217 194;
-    --c-charcoal: 30 24 14;
-    --c-ink: 30 24 14;
-    --c-muted: 110 98 78;
-    --c-hairline: 232 224 206;
-    --c-strong: 204 190 158;
-    --c-gold: 148 112 30;
-    --c-gold-light: 243 232 200;
-    --c-on-gold: 255 250 235;
+    --c-surface-canvas: 236 240 248;
+    --c-surface-low: 228 233 244;
+    --c-surface-high: 214 222 238;
+    --c-charcoal: 18 24 42;
+    --c-ink: 18 24 42;
+    --c-muted: 92 102 128;
+    --c-hairline: 220 226 240;
+    --c-strong: 176 188 218;
+    --c-gold: 47 85 212;
+    --c-gold-light: 226 233 252;
+    --c-on-gold: 255 255 255;
     --c-verified: 31 107 66;
     --c-verified-bg: 232 245 237;
     --c-counterfeit: 200 30 30;
@@ -104,14 +104,14 @@
 :root:not([data-theme='light']) .home-glass .from-surface-card {
   /* frosted glass over the night picture: violet tint, a light top edge, the picture softly blurred behind */
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.45));
-  border-color: rgba(214, 178, 92, 0.20);
+  border-color: rgba(110, 155, 255, 0.20);
   box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.12);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   backdrop-filter: blur(14px) saturate(1.2);
 }
-:root[data-fx='lite']:not([data-theme='light']) .home-glass .bg-surface-card { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(18, 16, 13, 0.92); }
+:root[data-fx='lite']:not([data-theme='light']) .home-glass .bg-surface-card { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(15, 23, 48, 0.92); }
 :root:not([data-theme='light']) .home-glass a.bg-surface-card:hover,
-:root:not([data-theme='light']) .home-glass a.bg-surface-card:active { border-color: rgba(214, 178, 92, 0.6); }
+:root:not([data-theme='light']) .home-glass a.bg-surface-card:active { border-color: rgba(110, 155, 255, 0.6); }
 
 /*
  * iPhone (Safari and the installed app).
