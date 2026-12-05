@@ -6,6 +6,8 @@ import { Page, errText } from '../ui.tsx';
 import { MeContext } from '../App.tsx';
 import SpeakButton from '../SpeakButton.tsx';
 import MicButton from '../MicButton.tsx';
+import LineInbox from '../LineInbox.tsx';
+import { ADMIN_ROLES } from '../studio.ts';
 
 type L = 'km' | 'th' | 'ms' | 'id';
 const LANGS: { k: L; name: string; sr: string }[] = [
@@ -27,7 +29,10 @@ export default function TranslatePage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [res, setRes] = useState<{ from: string; text: string; back: string | null; to: L } | null>(null);
+  const me = useContext(MeContext);
   const [copied, setCopied] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [draft, setDraft] = useState<{ text: string; n: number }>({ text: '', n: 0 });
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState<L | null>(null);
   const recRef = useRef<MediaRecorder | null>(null);
@@ -44,6 +49,16 @@ export default function TranslatePage() {
       setRes({ ...r, to: toLang });
     } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
+
+  // from a chat message: its text goes into the translator, into Khmer, and the page scrolls up to it
+  const fromChat = (src: string, lang: string | null) => {
+    const l = (['th', 'ms', 'id', 'km'] as const).find((k) => k === lang) ?? 'auto';
+    setText(src.slice(0, 3000)); setFrom(l); setTo('km'); setHeard(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    void translate(src, l, 'km');
+  };
+  // from the translator: the Khmer text becomes the draft reply in the open chat
+  const toChat = (src: string) => { setDraft((d) => ({ text: src, n: d.n + 1 })); document.getElementById('chats')?.scrollIntoView({ behavior: 'smooth' }); };
 
   const swap = () => {
     const f = from === 'auto' ? (res && res.from !== 'other' ? (res.from as L) : null) : from;
@@ -164,12 +179,19 @@ export default function TranslatePage() {
           </div>
         )}
 
+        {chatOpen && text.trim() && (res?.from === 'km' || from === 'km') && (
+          <button type="button" className="btn-ghost w-full" onClick={() => toChat(text)}>💬 {t('tr.toChat')}</button>
+        )}
+
         <label className="flex items-start gap-2 px-1 text-sm">
           <input type="checkbox" className="mt-1" checked={check} onChange={(e) => setCheck(e.target.checked)} />
           <span>{t('tr.check')}<span className="block text-xs text-muted">{t('tr.checkHint')}</span></span>
         </label>
         <p className="px-1 text-[11px] text-muted">{t('tr.note')}</p>
       </div>
+      {me && ADMIN_ROLES.includes(me.role) && (
+        <div className="mx-auto mt-6 max-w-5xl"><LineInbox incoming={draft} onToTranslator={fromChat} onOpenChange={setChatOpen} /></div>
+      )}
     </Page>
   );
 }

@@ -21,7 +21,10 @@ const isWa = (id: string) => id.startsWith('wa:');
 
 const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
-function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onChanged: () => void }) {
+type ToTranslator = (text: string, lang: Lang | null) => void;
+type Incoming = { text: string; n: number };
+
+function Chat({ id, onBack, onChanged, incoming, onToTranslator }: { id: string; onBack: () => void; onChanged: () => void; incoming?: Incoming; onToTranslator?: ToTranslator }) {
   const { t } = useI18n();
   const chan = channelOf(id);
   const cs = CHANNEL_STYLE[chan];
@@ -35,6 +38,8 @@ function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onCha
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const end = useRef<HTMLDivElement>(null);
+  // a text sent over from the translator page lands in the reply box (and the reply tab opens)
+  useEffect(() => { if (incoming?.n) { setMode('reply'); setOut(null); setText(incoming.text.slice(0, 2000)); } }, [incoming?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rec, setRec] = useState<MediaRecorder | null>(null);
   const [micErr, setMicErr] = useState('');
 
@@ -160,7 +165,10 @@ function Chat({ id, onBack, onChanged }: { id: string; onBack: () => void; onCha
                 <div className="whitespace-pre-wrap break-words text-sm">{main}</div>
                 {second && <div className="mt-1 whitespace-pre-wrap break-words border-t border-current/20 pt-1 text-xs opacity-70" lang={m.lang ?? undefined}>
                   {mine ? `${t('li.sentTo')}: ` : `${t('li.original')}${m.lang ? ` (${t(`li.lang.${m.lang}`)})` : ''}: `}{second}</div>}
-                <div className="mt-0.5 text-right text-[10px] opacity-60">{clock(m.created_at)}</div>
+                <div className="mt-0.5 flex items-center justify-end gap-2 text-[10px] opacity-60">
+                  {!mine && onToTranslator && <button type="button" className="rounded-full border border-current/30 px-1.5" onClick={() => onToTranslator(m.content, m.lang)} aria-label={t('li.toTranslator')}>🌐 {t('li.toTranslator')}</button>}
+                  <span>{clock(m.created_at)}</span>
+                </div>
               </div>
             </div>
           );
@@ -239,7 +247,7 @@ type Tab = InboxStatus;
  * by "waiting for a reply", and on a wide screen the list and the chat side by side. The setup and health of each channel
  * sit under the filters.
  */
-export default function LineInbox() {
+export default function LineInbox({ incoming, onToTranslator, onOpenChange }: { incoming?: Incoming; onToTranslator?: ToTranslator; onOpenChange?: (open: boolean) => void } = {}) {
   const { t } = useI18n();
   const [status, setStatus] = useState<Status | null>(null);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
@@ -250,6 +258,8 @@ export default function LineInbox() {
   const [lab, setLab] = useState<InboxLabel | null>(null);
   const [q, setQ] = useState('');
   const [err, setErr] = useState('');
+  const [acct, setAcct] = useState<Channel | null>(null);
+  useEffect(() => { onOpenChange?.(open !== null); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadList = useCallback(async () => {
     try { setContacts((await api.get<{ contacts: Contact[] }>('/api/line/contacts')).contacts); } catch (e) { setErr(errText(e)); }
@@ -269,7 +279,6 @@ export default function LineInbox() {
   const list = all.filter((k) => (chan === 'all' || channelOf(k.id) === chan) && k.status === tab && (!lab || k.labels.includes(lab)) && (state === 'all' || k.needs_staff)
     && (!needle || `${k.display_name ?? ''} ${k.last_text ?? ''}`.toLowerCase().includes(needle)));
   const chanStatus = (c: Channel) => (status ? (c === 'line' ? status.line : status.whatsapp) : null);
-  const shown = chan === 'all' ? CHANNELS : [chan];
 
   const chip = (on: boolean) => `flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${on ? 'border-gold bg-gold/15 font-semibold' : 'border-hairline'}`;
 
@@ -328,28 +337,39 @@ export default function LineInbox() {
   );
 
   return (
-    <div className="card space-y-3">
+    <div className="card space-y-3" id="chats">
       <div className="font-semibold">💬 {t('li.title')}</div>
       <p className="text-xs text-muted">{t('li.note')}</p>
       {err && <p className="text-xs text-counterfeit">{err}</p>}
 
-      {/* each channel: its setup (until the keys are set) and whether its webhook really arrives */}
-      {shown.map((c) => { const cs = chanStatus(c); if (!cs) return null; return (
-        <div key={c} className="space-y-2">
-          {!cs.configured && (
-            <Notice tone="warn"><b>{t(c === 'line' ? 'li.setupTitle' : 'li.waSetupTitle')}</b><p className="mt-1">{t(c === 'line' ? 'li.setupBody' : 'li.waSetupBody')}</p>
+      {/* connected accounts: one card per channel, like the linked-devices list of a chat app */}
+      <div className="grid grid-cols-2 gap-2">
+        {CHANNELS.map((c) => { const cs = chanStatus(c); const st = !cs ? 'wait' : !cs.configured ? 'off' : cs.last?.result === 'ok' ? 'on' : 'check';
+          return (
+            <button key={c} type="button" aria-pressed={acct === c} onClick={() => setAcct(acct === c ? null : c)}
+              className={`flex items-center gap-2 rounded-xl border p-2.5 text-left ${acct === c ? 'border-gold bg-gold/10' : 'border-hairline'}`}>
+              <ChannelIcon channel={c} size={34} />
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{CHANNEL_NAME[c]}</span>
+                <span className={`block truncate text-[11px] font-semibold ${st === 'on' ? 'text-verified' : st === 'off' ? 'text-muted' : 'text-review'}`}>{st === 'on' ? '✔' : st === 'off' ? '○' : '⚠'} {t(`li.acct.${st}`)}</span></span>
+            </button>
+          ); })}
+      </div>
+      {acct && (() => { const cs = chanStatus(acct); if (!cs) return null; return (
+        <div className="space-y-2">
+          {!cs.configured ? (
+            <Notice tone="warn"><b>{t(acct === 'line' ? 'li.setupTitle' : 'li.waSetupTitle')}</b><p className="mt-1">{t(acct === 'line' ? 'li.setupBody' : 'li.waSetupBody')}</p>
+              <p className="mt-2 text-xs">{t('li.acct.official')}</p>
               <div className="mt-2 label">{t('li.webhook')}</div><code className="block break-all rounded bg-charcoal p-2 text-[11px] text-white">{cs.webhook}</code></Notice>
-          )}
-          {cs.configured && (chan !== 'all' || cs.last?.result !== 'ok') && <HookHealth ch={cs} name={CHANNEL_NAME[c]} chan={c} />}
+          ) : <HookHealth ch={cs} name={CHANNEL_NAME[acct]} chan={acct} />}
         </div>
-      ); })}
+      ); })()}
       {status && !status.ai && <Notice tone="warn">{t('li.noAi')}</Notice>}
       {status && status.ai && !status.audio && <p className="text-xs text-muted">{t('li.noAudio')}</p>}
 
       <div className="md:grid md:grid-cols-[minmax(280px,340px)_1fr] md:gap-4">
         <div className={open ? 'hidden md:block' : ''}>{listPane}</div>
         <div className={open ? '' : 'hidden md:block'}>
-          {open ? <Chat key={open} id={open} onBack={() => { setOpen(null); void loadList(); }} onChanged={loadList} />
+          {open ? <Chat key={open} id={open} onBack={() => { setOpen(null); void loadList(); }} onChanged={loadList} incoming={incoming} onToTranslator={onToTranslator} />
             : <div className="flex h-full min-h-[200px] items-center justify-center rounded-2xl border border-dashed border-hairline p-6 text-center text-sm text-muted">{t('li.pick')}</div>}
         </div>
       </div>
@@ -369,7 +389,7 @@ export function ChatHome() {
   }, [admin]);
   if (!admin) return null;
   return (
-    <Link to="/admin?tab=line" className="flex items-center gap-3 rounded-2xl border border-hairline bg-surface-card p-3.5 hover:border-gold">
+    <Link to="/translate#chats" className="flex items-center gap-3 rounded-2xl border border-hairline bg-surface-card p-3.5 hover:border-gold">
       <span className="relative h-11 w-11 shrink-0" aria-hidden><span className="absolute left-0 top-0"><ChannelIcon channel="line" size={30} /></span><span className="absolute bottom-0 right-0 rounded-[22%] ring-2 ring-[var(--c-card,transparent)]"><ChannelIcon channel="whatsapp" size={30} /></span></span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{t('li.homeTitle')}</span>
