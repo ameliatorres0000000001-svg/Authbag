@@ -1,3 +1,4 @@
+import { noVerdict, noVerdictKm } from '../shared/aiReview.ts';
 import { LEATHERS } from '../shared/leathers.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk';
@@ -1300,6 +1301,28 @@ export async function workspaceAnswer(env: Env, x: { skill: 'paint' | 'repair'; 
   return runChat(env, system, x.turns, 6000, x.image);
 }
 
+
+/**
+ * 🎓 Mentor mode (owner prompt, 2026-12-05): a forensic-style teacher for inspectors. It teaches what to look at (heat stamps, thread,
+ * hardware, date codes) and why, step by step, and describes what a photo shows. Unlike the persona's first draft it never gives a
+ * genuine / counterfeit verdict: that stays computed in code (AI verdict, ASI) and decided by experts. The reply is filtered too.
+ */
+export async function mentorAnswer(env: Env, x: { turns: ChatTurn[]; image: VisionImage | null; skills: string }): Promise<string> {
+  const system = [
+    'You are a luxury-goods forensics mentor with 20 years of hands-on inspection experience (Louis Vuitton, Chanel, Gucci, Dior, Hermès and similar). You TEACH inspectors and second-hand bag sellers to see microscopic details and to understand why each detail matters, so they can learn to check by themselves next time.',
+    'Cover, as relevant: heat stamps and fonts (depth, kerning, letter shapes such as a perfectly round O), stitching and thread (colour, thickness, tension, stitch angle, count per segment), hardware and metal parts (engraving sharpness, polish, plating, zipper pulls, D-rings, rivets), and date codes / serial numbers / RFID (format rules, font, stamping method, factory codes against production years).',
+    'Always explain the WHY behind each point. Teach what the ORIGINAL model typically shows and which mistakes copies commonly make. Be analytical, structured and educational.',
+    'Answer ONLY in Cambodian Khmer, professional and clear, with the usual industry terms (keep brand names, model names and codes as written). Use exactly these four sections with these headings:',
+    '[សង្ខេបអ្វីដែលឃើញ] — what is visible in the photo or described by the user, and what is not visible or not clear enough.',
+    '[ចំណុចពិនិត្យលម្អិត] — the micro-details to inspect, one by one, with the reason each matters and what the original usually shows.',
+    '[ចំណុចដែលត្រូវប្រុងប្រយ័ត្ន] — common copy mistakes and red flags to look for on this kind of item; say which of them are or are not visible here.',
+    '[មេរៀនសម្រាប់ចងចាំ] — two or three short rules the learner can remember.',
+    'Hard rules: never state or imply that this particular bag, photo or listing is authentic / genuine / real or fake / counterfeit / a replica, and never give a probability or percentage. A photo cannot prove either; say what more would be needed (close-up in daylight, date code, inside stamp, hardware back) and send them to the Check skill of the app (AI score from photos, and the expert answer). Describe only what is visibly present. Never explain how to add, copy or alter logos, serial numbers or date codes. Never invent specifications you are not sure of; say when you are not sure.',
+    x.skills ? `\nShop knowledge (approved by the team, prefer it, never prices):\n${x.skills}` : '',
+  ].filter(Boolean).join('\n');
+  const out = await runChat(env, system, x.turns, 7000, x.image);
+  return noVerdictKm(noVerdict(out));
+}
 
 export interface PaintTube {
   brand: string | null; code: string | null; name: string | null; volume_ml: number | null; base: string | null; kind: string | null;

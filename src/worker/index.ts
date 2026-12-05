@@ -8,7 +8,7 @@ import {
 } from './lib.ts';
 import { resolveTemplates, runEvaluation } from './evaluate.ts';
 import { secretPresent, testProvider, type ProviderConfig } from './providers.ts';
-import { assessVerification, reviewModel, providerChain, testAi, testWebSearch, anthropicKeyKind, bedrockRegion, gatewayUrl, OUT_LANGS, type OutLang, translatePoints, writeModelGuide, suggestModelForPhoto, aiConfigured, aiModel, aiProvider, analyzeDateCodeAppearance, findPhotoRegions, identifyStyleCode, explainDifferences, suggestFocusRegions, suggestObservations, suggestTeachingPoints, chatAssistant, type ShopPaint, draftCareLesson, draftSkill, findTiktokSellers, draftOutreach, translateInbound, transcribeStaffKhmer, translateText, transcribeSpeech, TR_LANGS, type TrLang, translateOutbound, transcribeInbound, toChatLang, CHAT_LANGS, type ChatLang, paintMethod, repairAdvice, identifyLeather, workspaceAnswer, readPaintTube, researchPaintProduct, identifyBag, researchMarket, guidePoints, analyzeStructure } from './vision.ts';
+import { assessVerification, reviewModel, providerChain, testAi, testWebSearch, anthropicKeyKind, bedrockRegion, gatewayUrl, OUT_LANGS, type OutLang, translatePoints, writeModelGuide, suggestModelForPhoto, aiConfigured, aiModel, aiProvider, analyzeDateCodeAppearance, findPhotoRegions, identifyStyleCode, explainDifferences, suggestFocusRegions, suggestObservations, suggestTeachingPoints, chatAssistant, type ShopPaint, draftCareLesson, draftSkill, findTiktokSellers, draftOutreach, translateInbound, transcribeStaffKhmer, translateText, transcribeSpeech, TR_LANGS, type TrLang, translateOutbound, transcribeInbound, toChatLang, CHAT_LANGS, type ChatLang, paintMethod, repairAdvice, identifyLeather, workspaceAnswer, readPaintTube, researchPaintProduct, identifyBag, researchMarket, guidePoints, analyzeStructure, mentorAnswer } from './vision.ts';
 import { checkMeasurement, checkQuick, colourDiff, deltaE2000, labToHex, matchLevel, measuredLab, quickLab } from '../shared/color.ts';
 import { isValidRect } from '../shared/marks.ts';
 import { notifyStaff, notifyUser, vapidKeys } from './push.ts';
@@ -3942,7 +3942,7 @@ app.post('/api/skills/ask', async (c) => {
   const gate = await memberGate(c); if (gate) return gate;
   const form = await c.req.formData();
   const skill = String(form.get('skill') ?? '');
-  if (!['paint', 'repair', 'chat'].includes(skill)) return c.json({ error: 'invalid_input' }, 400);
+  if (!['paint', 'repair', 'chat', 'mentor'].includes(skill)) return c.json({ error: 'invalid_input' }, 400);
   let turns: ChatTurnIn[] = [], ctx: any = null;
   try {
     turns = z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(4000) })).min(1).max(30).parse(JSON.parse(String(form.get('messages') ?? '[]')));
@@ -3979,6 +3979,8 @@ app.post('/api/skills/ask', async (c) => {
     if (skill === 'chat') {
       reply = await asFeature('chat', async () => chatAssistant(c.env, turns, reqLang(c),
         { market: await marketContext(c.env), skills: skillText(await pickSkills(c.env, 'chat', { text: recent }, 12000)), app: await appContext(c.env) }, image));
+    } else if (skill === 'mentor') {
+      reply = await asFeature('mentor', async () => mentorAnswer(c.env, { turns, image, skills: skillText(await pickSkills(c.env, 'chat', { text: recent }, 8000)) }));
     } else {
       const context = skill === 'paint' ? await paintContext(c.env, ctx) : repairContext(ctx);
       const shopSkills = skillText(await pickSkills(c.env, skill as 'paint' | 'repair', { text: `${context}\n${recent}` }, 8000));
