@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.ts';
 import { useI18n } from '../i18n.tsx';
 import { MeContext } from '../App.tsx';
+import AsiReferences from '../AsiReferences.tsx';
 import { Badge, Field, Notice, Page, errText } from '../ui.tsx';
 import DateCodeAppearanceCard, { DateCodeGuide } from '../DateCodeAppearance.tsx';
 import { guessFromFilename, type UploadGuess } from '../../shared/uploadGuess.ts';
@@ -68,7 +69,7 @@ export default function AdminPanel() {
       </nav>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-5">
         <div className={`min-w-0 space-y-4 ${tab === 'library' ? 'lg:col-span-2' : 'lg:col-span-5 lg:mx-auto lg:w-full lg:max-w-2xl'}`}>
-          {tab === 'today' && <>{admin && <><AiCheck /><PaymentsCard /><UsageCard owner={me.role === 'owner'} /></>}<NotifyCard /><VerifyQueue /><AiTrackCard /></>}
+          {tab === 'today' && <>{admin && <><SchemaWarning /><AiCheck /><PaymentsCard /><UsageCard owner={me.role === 'owner'} /></>}<NotifyCard /><VerifyQueue /><AiTrackCard /></>}
           {tab === 'library' && (
             <>
               <Notice><b>{t('admin.teachTitle')}</b><br />{t('admin.teachBody')}</Notice>
@@ -80,7 +81,7 @@ export default function AdminPanel() {
           )}
           {tab === 'paint' && <><PaintAdmin /><CareAdmin /></>}
           {tab === 'market' && <MarketAdmin />}
-          {tab === 'skills' && <SkillsAdmin />}
+          {tab === 'skills' && <>{admin && <AsiReferences />}<SkillsAdmin /></>}
           {tab === 'leads' && <LeadsAdmin initialCountry={sp.get('country')} />}
           {tab === 'settings' && <>{admin && <><ExpertReviewCard owner={me.role === 'owner'} /><MembershipSettingsCard /><ExpertsCard /><ContactAdmin /><VerifyAdmin /></>}<AdminTools /></>}
         </div>
@@ -386,6 +387,15 @@ function UploadForm({ tax, comps, compName, canAddTaxonomy, onTax, onDone }: {
 }
 
 /** Fill in Khmer + English for teaching points that have only one language (batches of 25 until done). */
+/** Shown only when a migration has not been applied to this database (the deploy does not run them). */
+function SchemaWarning() {
+  const { t } = useI18n();
+  const [missing, setMissing] = useState<string[]>([]);
+  useEffect(() => { api.get<{ missing: string[] }>('/api/admin/schema').then((r) => setMissing(r.missing)).catch(() => {}); }, []);
+  if (!missing.length) return null;
+  return <Notice tone="warn"><b>{t('adm.schema.title')}</b><p className="mt-1 text-sm">{t('adm.schema.body')}</p><code className="mt-1 block break-all text-xs">{missing.join(', ')}</code></Notice>;
+}
+
 function TranslatePoints() {
   const { t } = useI18n();
   const [state, setState] = useState<{ busy: boolean; left: number | null; msg: string | null }>({ busy: false, left: null, msg: null });

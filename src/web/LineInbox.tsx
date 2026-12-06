@@ -42,6 +42,14 @@ function Chat({ id, onBack, onChanged, incoming, onToTranslator }: { id: string;
   useEffect(() => { if (incoming?.n) { setMode('reply'); setOut(null); setText(incoming.text.slice(0, 2000)); } }, [incoming?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rec, setRec] = useState<MediaRecorder | null>(null);
   const [micErr, setMicErr] = useState('');
+  const [quick, setQuick] = useState<{ id: string; title: string; text_km: string }[]>([]);
+  const [qTitle, setQTitle] = useState<string | null>(null);
+  const loadQuick = useCallback(() => { api.get<{ rows: { id: string; title: string; text_km: string }[] }>('/api/line/quick').then((r) => setQuick(r.rows)).catch(() => setQuick([])); }, []);
+  useEffect(() => { loadQuick(); }, [loadQuick]);
+  const saveQuick = async () => {
+    if (!qTitle?.trim() || !text.trim()) return;
+    try { await api.post('/api/line/quick', { title: qTitle, text_km: text }); setQTitle(null); loadQuick(); } catch (e) { setErr(errText(e)); }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -191,6 +199,21 @@ function Chat({ id, onBack, onChanged, incoming, onToTranslator }: { id: string;
         </div>
       ) : (
       <div className="space-y-2">
+        {out === null && (
+          <div className="flex flex-wrap gap-1.5">
+            {quick.map((q) => (
+              <span key={q.id} className="flex items-center rounded-full border border-hairline text-[11px]">
+                <button type="button" className="px-2.5 py-1 font-semibold" onClick={() => setText((cur) => (cur.trim() ? `${cur.trim()} ${q.text_km}` : q.text_km).slice(0, 2000))}>⚡ {q.title}</button>
+                <button type="button" className="px-1.5 py-1 text-muted" aria-label={t('li.quick.del')} onClick={async () => { await api.del(`/api/line/quick/${q.id}`).catch(() => {}); loadQuick(); }}>✕</button>
+              </span>
+            ))}
+            {qTitle === null
+              ? text.trim() && <button type="button" className="rounded-full border border-dashed border-hairline px-2.5 py-1 text-[11px] text-muted" onClick={() => setQTitle('')}>＋ {t('li.quick.save')}</button>
+              : <span className="flex items-center gap-1"><input className="input !w-32 !py-1 text-xs" autoFocus maxLength={60} value={qTitle} placeholder={t('li.quick.title')} onChange={(e) => setQTitle(e.target.value)} />
+                  <button type="button" className="btn-ghost !px-2 !py-1 text-xs" disabled={!qTitle.trim()} onClick={saveQuick}>✔</button>
+                  <button type="button" className="btn-ghost !px-2 !py-1 text-xs" onClick={() => setQTitle(null)}>✕</button></span>}
+          </div>
+        )}
         <textarea className="input min-h-[72px]" value={text} maxLength={2000} placeholder={t('li.placeholder')} disabled={busy || out !== null}
           onChange={(e) => setText(e.target.value)} />
         {out === null ? (
@@ -219,6 +242,45 @@ function Chat({ id, onBack, onChanged, incoming, onToTranslator }: { id: string;
 }
 
 /** Whether the channel's webhook really reaches us, from the last call it made (the keys being set proves nothing about that). */
+interface ConnectRes { ok: boolean; bot: { name: string | null; basicId: string | null; chatMode: string | null } | null; webhook: { endpoint: string | null; active: boolean | null } | null; test: { success: boolean; statusCode: number | null; reason: string | null } | null; error: string | null }
+
+/** One-tap LINE connect: checks the token, sets the webhook URL, asks LINE to call it, then lists what is still manual (switches only the LINE console can flip). */
+function LineConnect({ configured, onDone }: { configured: boolean; onDone: () => void }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [r, setR] = useState<ConnectRes | null>(null);
+  const [err, setErr] = useState('');
+  const go = async () => {
+    setBusy(true); setErr(''); setR(null);
+    try { setR(await api.post<ConnectRes>('/api/line/connect', {})); onDone(); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+  };
+  const row = (ok: boolean | null, text: string) => <li className="flex gap-2"><span aria-hidden>{ok === null ? '○' : ok ? '✔' : '✖'}</span><span>{text}</span></li>;
+  return (
+    <div className="space-y-2 rounded-xl border border-hairline p-3">
+      {!configured && (
+        <div className="space-y-1.5 text-xs">
+          <p className="font-semibold">{t('li.cn.step1')}</p>
+          <code className="block whitespace-pre rounded bg-charcoal p-2 text-[11px] text-white">{'npx wrangler secret put LINE_MESSAGING_SECRET\nnpx wrangler secret put LINE_MESSAGING_TOKEN'}</code>
+          <p className="text-muted">{t('li.cn.step1b')}</p>
+        </div>
+      )}
+      <button type="button" className="btn-primary w-full" disabled={busy || !configured} onClick={go}>{busy ? '…' : `🔗 ${t('li.cn.go')}`}</button>
+      {!configured && <p className="text-[11px] text-muted">{t('li.cn.needKeys')}</p>}
+      {err && <p className="text-xs text-counterfeit">{err}</p>}
+      {r && (
+        <ul className="space-y-1 text-xs">
+          {row(!!r.bot, r.error === 'bad_token' ? t('li.cn.badToken') : r.bot ? `${t('li.cn.account')}: ${r.bot.name ?? ''} ${r.bot.basicId ?? ''}` : t('li.cn.noAccount'))}
+          {r.bot && row(!!r.webhook && !r.error?.startsWith('webhook_set'), r.error?.startsWith('webhook_set') ? t('li.cn.setFail') : t('li.cn.setOk'))}
+          {r.test && row(r.test.success, r.test.success ? t('li.cn.testOk') : `${t('li.cn.testFail')} ${r.test.statusCode ?? ''} ${r.test.reason ?? ''}`)}
+          {r.webhook && row(r.webhook.active, r.webhook.active ? t('li.cn.active') : t('li.cn.inactive'))}
+          {r.bot?.chatMode === 'chat' && row(null, t('li.cn.autoReply'))}
+          {r.ok && <li className="pt-1 font-semibold text-verified">✔ {t('li.cn.done')}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function HookHealth({ ch, name, chan }: { ch: Chan; name: string; chan: Channel }) {
   const { t } = useI18n();
   const last = ch.last;
@@ -361,6 +423,7 @@ export default function LineInbox({ incoming, onToTranslator, onOpenChange }: { 
               <p className="mt-2 text-xs">{t('li.acct.official')}</p>
               <div className="mt-2 label">{t('li.webhook')}</div><code className="block break-all rounded bg-charcoal p-2 text-[11px] text-white">{cs.webhook}</code></Notice>
           ) : <HookHealth ch={cs} name={CHANNEL_NAME[acct]} chan={acct} />}
+          {acct === 'line' && <LineConnect configured={cs.configured} onDone={() => { api.get<Status>('/api/line/status').then(setStatus).catch(() => {}); }} />}
         </div>
       ); })()}
       {status && !status.ai && <Notice tone="warn">{t('li.noAi')}</Notice>}
