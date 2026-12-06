@@ -72,3 +72,36 @@ export async function linePush(env: Env, userId: string, text: string): Promise<
     throw new Error(`line_push_${r.status}${why ? `: ${why.slice(0, 120)}` : ''}`);
   }
 }
+
+export interface LineConnectResult {
+  ok: boolean;
+  bot: { name: string | null; basicId: string | null; chatMode: string | null } | null;
+  webhook: { endpoint: string | null; active: boolean | null } | null;
+  test: { success: boolean; statusCode: number | null; reason: string | null } | null;
+  error: string | null;
+}
+
+/**
+ * One tap to connect: read the Official Account the token belongs to, point its webhook at us, and ask LINE to call it once.
+ * Uses the access token already set with `wrangler secret put`; nothing secret is returned or logged. "Use webhook" and the
+ * auto-reply switches can only be flipped in the LINE console, so the caller reports `active` and the chat mode instead.
+ */
+export async function lineConnect(env: Env, webhookUrl: string): Promise<LineConnectResult> {
+  const out: LineConnectResult = { ok: false, bot: null, webhook: null, test: null, error: null };
+  const j = async (r: Response) => ((await r.json().catch(() => ({}))) as Record<string, unknown>);
+  try {
+    const info = await fetch('https://api.line.me/v2/bot/info', { headers: auth(env) });
+    if (info.status === 401) { out.error = 'bad_token'; return out; }
+    if (!info.ok) { out.error = `line_${info.status}`; return out; }
+    const b = await j(info);
+    out.bot = { name: typeof b.displayName === 'string' ? b.displayName.slice(0, 120) : null, basicId: typeof b.basicId === 'string' ? b.basicId : null, chatMode: typeof b.chatMode === 'string' ? b.chatMode : null };
+    const set = await fetch('https://api.line.me/v2/bot/channel/webhook/endpoint', { method: 'PUT', headers: { ...auth(env), 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: webhookUrl }) });
+    if (!set.ok) { out.error = `webhook_set_${set.status}`; return out; }
+    const cur = await fetch('https://api.line.me/v2/bot/channel/webhook/endpoint', { headers: auth(env) });
+    if (cur.ok) { const w = await j(cur); out.webhook = { endpoint: typeof w.endpoint === 'string' ? w.endpoint : null, active: typeof w.active === 'boolean' ? w.active : null }; }
+    const test = await fetch('https://api.line.me/v2/bot/channel/webhook/test', { method: 'POST', headers: { ...auth(env), 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: webhookUrl }) });
+    if (test.ok) { const t = await j(test); out.test = { success: t.success === true, statusCode: typeof t.statusCode === 'number' ? t.statusCode : null, reason: typeof t.reason === 'string' ? t.reason.slice(0, 120) : null }; }
+    out.ok = out.test?.success === true;
+    return out;
+  } catch { out.error = 'network'; return out; }
+}

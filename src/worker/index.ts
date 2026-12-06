@@ -21,12 +21,12 @@ import { LEATHERS, LEATHER_KEYS, isLeather } from '../shared/leathers.ts';
 import { evidenceFor, handleFromInput, profileUrl } from '../shared/leads.ts';
 import { STEP_ICONS, UI_VOICE_KEYS } from '../shared/voiceKeys.ts';
 import { customerPrecheck, noVerdict, noVerdictKm, parseAiReview, trackRecord } from '../shared/aiReview.ts';
+import { SCHEMA_PROBES } from '../shared/schemaProbes.ts';
 import { INBOX_LABELS, INBOX_STATUSES, effectiveStatus, parseLabels, snoozeUntil } from '../shared/inbox.ts';
 import { ENGINE_VERSION, decideAsi, parseAsi, type ReferenceKind } from '../shared/asi.ts';
-import { INBOX_LABELS, INBOX_STATUSES, effectiveStatus, parseLabels, snoozeUntil } from '../shared/inbox.ts';
 import { GUIDE_VERSION, guideFor, isCurrentGuide } from '../shared/pointGuide.ts';
 import { dealerGuideText } from '../shared/dealerGuide.ts';
-import { lineAudio, lineDisplayName, lineMessagingConfigured, linePush, parseLineEvents, verifyLineSignature } from './line.ts';
+import { lineConnect, lineAudio, lineDisplayName, lineMessagingConfigured, linePush, parseLineEvents, verifyLineSignature } from './line.ts';
 import { WA_PREFIX, WA_WINDOW_MS, isWhatsApp, parseWhatsAppEvents, verifyWhatsAppSignature, whatsappAudio, whatsappConfigured, whatsappSend } from './whatsapp.ts';
 import { EXPERT_ANSWERS, answerCallback, editDecision, sendReviewRequest, sendText, setWebhook, telegramConfigured, webhookInfo } from './telegram.ts';
 import { coverageForModel, type CoverageEra } from '../shared/coverage.ts';
@@ -2188,6 +2188,14 @@ app.post('/api/admin/asi/references', need(ADMINS), async (c) => {
   return c.json({ ok: true, id });
 });
 
+/** Retire a reference record: it stops reaching the AI (only `verified` records do). */
+app.put('/api/admin/asi/references/:id/retire', need(ADMINS), async (c) => {
+  const res = await c.env.DB.prepare("UPDATE asi_references SET verification_status = 'retired', updated_at = ? WHERE id = ? AND verification_status <> 'retired'").bind(nowIso(), c.req.param('id')).run();
+  if (!res.meta.changes) return c.json({ error: 'not_found' }, 404);
+  await audit(c.env, c.get('user').id, 'asi.reference_retire', 'asi_reference', c.req.param('id'), {});
+  return c.json({ ok: true });
+});
+
 /** The AI's track record: how often its suggestion matched the expert's answer. */
 async function aiTrack(env: AppEnv['Bindings']) {
   const rows = (await env.DB.prepare(`SELECT a.suggested_outcome AS suggested, r.expert_outcome AS expert FROM verify_requests r
@@ -2380,6 +2388,39 @@ app.get('/api/line/status', need(ADMINS), async (c) => {
     line: { configured: lineMessagingConfigured(c.env), webhook: `${origin}/api/line/webhook`, last: lineLast },
     whatsapp: { configured: whatsappConfigured(c.env), webhook: `${origin}/api/whatsapp/webhook`, last: waLast },
   });
+});
+
+/** One tap: check the LINE token, point the webhook at this app, and ask LINE to call it once. Secrets stay in wrangler; nothing secret is returned. */
+app.post('/api/line/connect', need(ADMINS), async (c) => {
+  if (!lineMessagingConfigured(c.env)) return c.json({ error: 'not_configured' }, 400);
+  const r = await lineConnect(c.env, `${new URL(c.req.url).origin}/api/line/webhook`);
+  await audit(c.env, c.get('user').id, 'line.connect', 'line', 'oa', { ok: r.ok, error: r.error, test: r.test?.statusCode ?? null });
+  return c.json(r);
+});
+
+/** Which recent migrations are missing in this database (the deploy does not apply them). */
+app.get('/api/admin/schema', need(ADMINS), async (c) => {
+  const missing = new Set<string>();
+  for (const p of SCHEMA_PROBES) { try { await c.env.DB.prepare(p.sql).first(); } catch { missing.add(p.migration); } }
+  return c.json({ missing: [...missing] });
+});
+
+/** Quick replies: Khmer texts the team taps to fill the reply box. Staff still translate, read and send; nothing is sent by the AI. */
+app.get('/api/line/quick', need(ADMINS), async (c) =>
+  c.json({ rows: (await c.env.DB.prepare('SELECT id, title, text_km FROM line_quick_replies ORDER BY created_at LIMIT 50').all().catch(() => ({ results: [] }))).results }));
+app.post('/api/line/quick', need(ADMINS), async (c) => {
+  const b = await parse(c, z.object({ title: z.string().trim().min(1).max(60), text_km: z.string().trim().min(1).max(1000) }));
+  const n = (await c.env.DB.prepare('SELECT COUNT(*) AS n FROM line_quick_replies').first<{ n: number }>())?.n ?? 0;
+  if (n >= 50) return c.json({ error: 'too_many' }, 400);
+  const id = uid('qr_');
+  await c.env.DB.prepare('INSERT INTO line_quick_replies (id, title, text_km, created_by) VALUES (?, ?, ?, ?)').bind(id, b.title, b.text_km, c.get('user').id).run();
+  await audit(c.env, c.get('user').id, 'line.quick', 'line_quick_reply', id, {});
+  return c.json({ ok: true, id });
+});
+app.delete('/api/line/quick/:id', need(ADMINS), async (c) => {
+  await c.env.DB.prepare('DELETE FROM line_quick_replies WHERE id = ?').bind(c.req.param('id')).run();
+  await audit(c.env, c.get('user').id, 'line.quick_delete', 'line_quick_reply', c.req.param('id'), {});
+  return c.json({ ok: true });
 });
 
 app.get('/api/line/contacts', need(ADMINS), async (c) => {
