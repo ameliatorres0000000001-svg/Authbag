@@ -201,6 +201,8 @@ export function TranslateHome() {
   const { t } = useI18n();
   const me = useContext(MeContext);
   if (!me || !STAFF_ROLES.includes(me.role)) return null;
+  // admins already have the chat tile, which opens this same page (translator + chats), so they get only one entry
+  if (ADMIN_ROLES.includes(me.role)) return null;
   return (
     <Link to="/translate" className="flex items-center gap-3 rounded-2xl border border-hairline bg-surface-card p-3.5 hover:border-gold">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/20 text-xl" aria-hidden>🌐</span>
