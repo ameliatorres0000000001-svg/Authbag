@@ -841,6 +841,8 @@ const D: Record<string, { km: string; en: string }> = {
   'li.hook.error': { km: 'ទទួលបានការហៅ ប៉ុន្តែដំណើរការសារបរាជ័យ៖', en: 'The call arrived but handling the message failed:' },
   'li.search': { km: 'ស្វែងរកឈ្មោះ ឬសារ…', en: 'Search name or message…' },
   'li.all': { km: 'ទាំងអស់', en: 'All' },
+  'li.wa.check': { km: 'ពិនិត្យការភ្ជាប់ WhatsApp Business', en: 'Check the WhatsApp Business connection' },
+  'li.wa.badToken': { km: 'WhatsApp token ខុស ឬផុតកំណត់ — ដាក់ឡើងវិញ', en: 'WhatsApp token is wrong or expired — set it again' },
   'asi.ref.title': { km: 'កំណត់ត្រាយោង ASI (ម៉ូដែលពិតប្រាកដ)', en: 'ASI reference records (exact model)' },
   'asi.ref.hint': { km: 'ចាប់ផ្ដើមទទេ។ បញ្ចូលតែអ្វីដែលបានផ្ទៀងផ្ទាត់ ពីប្រភពពិតប្រាកដ។ មានតែកំណត់ត្រា "បានផ្ទៀងផ្ទាត់" ទេដែលទៅដល់ AI ហើយ AUTHENTIC ត្រូវការកំណត់ត្រាម៉ូដែលពិតប្រាកដ។ រក្សាទុកម្ដងទៀតបង្កើតកំណែថ្មី ហើយបិទកំណែចាស់។', en: 'Starts empty. Enter only facts you have verified from a real source. Only "verified" records reach the AI, and AUTHENTIC needs an exact-model record. Saving again adds a new version and retires the old one.' },
   'asi.ref.add': { km: 'បន្ថែមកំណត់ត្រា', en: 'Add record' },

@@ -27,7 +27,7 @@ import { ENGINE_VERSION, decideAsi, parseAsi, type ReferenceKind } from '../shar
 import { GUIDE_VERSION, guideFor, isCurrentGuide } from '../shared/pointGuide.ts';
 import { dealerGuideText } from '../shared/dealerGuide.ts';
 import { lineConnect, lineAudio, lineDisplayName, lineMessagingConfigured, linePush, parseLineEvents, verifyLineSignature } from './line.ts';
-import { WA_PREFIX, WA_WINDOW_MS, isWhatsApp, parseWhatsAppEvents, verifyWhatsAppSignature, whatsappAudio, whatsappConfigured, whatsappSend } from './whatsapp.ts';
+import { whatsappCheck, WA_PREFIX, WA_WINDOW_MS, isWhatsApp, parseWhatsAppEvents, verifyWhatsAppSignature, whatsappAudio, whatsappConfigured, whatsappSend } from './whatsapp.ts';
 import { EXPERT_ANSWERS, answerCallback, editDecision, sendReviewRequest, sendText, setWebhook, telegramConfigured, webhookInfo } from './telegram.ts';
 import { coverageForModel, type CoverageEra } from '../shared/coverage.ts';
 
@@ -2395,6 +2395,14 @@ app.post('/api/line/connect', need(ADMINS), async (c) => {
   if (!lineMessagingConfigured(c.env)) return c.json({ error: 'not_configured' }, 400);
   const r = await lineConnect(c.env, `${new URL(c.req.url).origin}/api/line/webhook`);
   await audit(c.env, c.get('user').id, 'line.connect', 'line', 'oa', { ok: r.ok, error: r.error, test: r.test?.statusCode ?? null });
+  return c.json(r);
+});
+
+/** Read-only check of the WhatsApp Business number behind the token. The number is shown to admins only and never written to the audit log. */
+app.post('/api/whatsapp/check', need(ADMINS), async (c) => {
+  if (!whatsappConfigured(c.env)) return c.json({ error: 'not_configured' }, 400);
+  const r = await whatsappCheck(c.env);
+  await audit(c.env, c.get('user').id, 'whatsapp.check', 'whatsapp', 'wa', { ok: r.ok, error: r.error });
   return c.json(r);
 });
 

@@ -75,3 +75,20 @@ export async function whatsappSend(env: Env, contactId: string, text: string): P
     throw new Error(`wa_send_${e?.code === 131047 ? 'window' : r.status}${e?.message ? `: ${e.message.slice(0, 120)}` : ''}`);
   }
 }
+
+export interface WaCheckResult { ok: boolean; name: string | null; number: string | null; quality: string | null; error: string | null }
+
+/** Read-only check of the WhatsApp Business number the token belongs to (name, number, quality). The webhook itself is set in the Meta console. */
+export async function whatsappCheck(env: Env): Promise<WaCheckResult> {
+  const out: WaCheckResult = { ok: false, name: null, number: null, quality: null, error: null };
+  try {
+    const r = await fetch(graph(env, `${env.WHATSAPP_PHONE_NUMBER_ID!.trim()}?fields=display_phone_number,verified_name,quality_rating`), { headers: { authorization: `Bearer ${env.WHATSAPP_TOKEN!.trim()}` } });
+    if (r.status === 401 || r.status === 400 || r.status === 403) { out.error = 'bad_token'; return out; }
+    if (!r.ok) { out.error = `wa_${r.status}`; return out; }
+    const b = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+    out.name = typeof b.verified_name === 'string' ? b.verified_name.slice(0, 120) : null;
+    out.number = typeof b.display_phone_number === 'string' ? b.display_phone_number : null;
+    out.quality = typeof b.quality_rating === 'string' ? b.quality_rating : null;
+    out.ok = true; return out;
+  } catch { out.error = 'network'; return out; }
+}
