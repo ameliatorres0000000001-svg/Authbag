@@ -281,6 +281,25 @@ function LineConnect({ configured, onDone }: { configured: boolean; onDone: () =
   );
 }
 
+/** WhatsApp: a read-only check that the token reaches the business number. The webhook and the 4 keys are set in Meta / wrangler. */
+function WaCheck({ configured }: { configured: boolean }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [r, setR] = useState<{ ok: boolean; name: string | null; number: string | null; quality: string | null; error: string | null } | null>(null);
+  const [err, setErr] = useState('');
+  const go = async () => { setBusy(true); setErr(''); setR(null); try { setR(await api.post('/api/whatsapp/check', {})); } catch (e) { setErr(errText(e)); } finally { setBusy(false); } };
+  return (
+    <div className="space-y-2 rounded-xl border border-hairline p-3">
+      <button type="button" className="btn-primary w-full" disabled={busy || !configured} onClick={go}>{busy ? '…' : `🔗 ${t('li.wa.check')}`}</button>
+      {!configured && <p className="text-[11px] text-muted">{t('li.cn.needKeys')}</p>}
+      {err && <p className="text-xs text-counterfeit">{err}</p>}
+      {r && (r.ok
+        ? <p className="text-xs font-semibold text-verified">✔ {r.name} {r.number} {r.quality ? `· ${r.quality}` : ''}</p>
+        : <p className="text-xs text-counterfeit">✖ {r.error === 'bad_token' ? t('li.wa.badToken') : t('li.cn.noAccount')}</p>)}
+    </div>
+  );
+}
+
 function HookHealth({ ch, name, chan }: { ch: Chan; name: string; chan: Channel }) {
   const { t } = useI18n();
   const last = ch.last;
@@ -423,6 +442,7 @@ export default function LineInbox({ incoming, onToTranslator, onOpenChange }: { 
               <p className="mt-2 text-xs">{t('li.acct.official')}</p>
               <div className="mt-2 label">{t('li.webhook')}</div><code className="block break-all rounded bg-charcoal p-2 text-[11px] text-white">{cs.webhook}</code></Notice>
           ) : <HookHealth ch={cs} name={CHANNEL_NAME[acct]} chan={acct} />}
+          {acct === 'whatsapp' && <WaCheck configured={cs.configured} />}
           {acct === 'line' && <LineConnect configured={cs.configured} onDone={() => { api.get<Status>('/api/line/status').then(setStatus).catch(() => {}); }} />}
         </div>
       ); })()}
