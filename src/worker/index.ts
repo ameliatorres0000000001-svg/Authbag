@@ -2479,7 +2479,7 @@ app.put('/api/line/contacts/:id/lang', need(ADMINS), async (c) => {
   return c.json({ ok: true });
 });
 
-/** The translator's microphone: a recording in Khmer / Thai / Malay / Indonesian → text + the language heard. Not stored. */
+/** The translator's microphone: a recording in Khmer / English / Thai / Malay / Indonesian → text + the language heard. Not stored. */
 app.post('/api/translate/voice', need(STAFF), async (c) => {
   const form = await c.req.formData();
   const f = form.get('audio');
@@ -2493,7 +2493,7 @@ app.post('/api/translate/voice', need(STAFF), async (c) => {
   catch (e) { const m = (e as Error).message; return c.json({ error: m }, m === 'audio_needs_gemini' ? 501 : m === 'audio_unclear' ? 422 : 502); }
 });
 
-/** The translator page: Khmer, Thai, Malay, Indonesian in any direction (source detected if not given). Nothing is stored. */
+/** The translator page: Khmer, English, Thai, Malay, Indonesian in any direction (source detected if not given). Nothing is stored. */
 app.post('/api/translate', need(STAFF), async (c) => {
   const lang = z.enum(TR_LANGS as [TrLang, ...TrLang[]]);
   const b = await parse(c, z.object({ text: z.string().trim().min(1).max(3000), to: lang, from: lang.nullable().optional(), check: z.boolean().optional() }));

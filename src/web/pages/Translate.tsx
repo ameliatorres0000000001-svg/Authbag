@@ -9,11 +9,11 @@ import MicButton from '../MicButton.tsx';
 import LineInbox from '../LineInbox.tsx';
 import { ADMIN_ROLES } from '../studio.ts';
 
-type L = 'km' | 'th' | 'ms' | 'id';
+type L = 'km' | 'en' | 'th' | 'ms' | 'id';
 const LANGS: { k: L; name: string; sr: string }[] = [
-  { k: 'km', name: 'ខ្មែរ', sr: 'km-KH' }, { k: 'th', name: 'ไทย', sr: 'th-TH' }, { k: 'ms', name: 'Bahasa Melayu', sr: 'ms-MY' }, { k: 'id', name: 'Bahasa Indonesia', sr: 'id-ID' },
+  { k: 'km', name: 'ខ្មែរ', sr: 'km-KH' }, { k: 'en', name: 'English', sr: 'en-US' }, { k: 'th', name: 'ไทย', sr: 'th-TH' }, { k: 'ms', name: 'Bahasa Melayu', sr: 'ms-MY' }, { k: 'id', name: 'Bahasa Indonesia', sr: 'id-ID' },
 ];
-const NAME: Record<string, string> = { km: 'ខ្មែរ', th: 'ไทย', ms: 'Bahasa Melayu', id: 'Bahasa Indonesia' };
+const NAME: Record<string, string> = { km: 'ខ្មែរ', en: 'English', th: 'ไทย', ms: 'Bahasa Melayu', id: 'Bahasa Indonesia' };
 const STAFF_ROLES = ['owner', 'lead_authenticator', 'appraiser'];
 
 type SR = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((e: any) => void) | null; onerror: ((e: any) => void) | null; onend: (() => void) | null; start(): void; stop(): void };
@@ -52,7 +52,7 @@ export default function TranslatePage() {
 
   // from a chat message: its text goes into the translator, into Khmer, and the page scrolls up to it
   const fromChat = (src: string, lang: string | null) => {
-    const l = (['th', 'ms', 'id', 'km'] as const).find((k) => k === lang) ?? 'auto';
+    const l = (['th', 'ms', 'id', 'en', 'km'] as const).find((k) => k === lang) ?? 'auto';
     setText(src.slice(0, 3000)); setFrom(l); setTo('km'); setHeard(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     void translate(src, l, 'km');
@@ -73,7 +73,7 @@ export default function TranslatePage() {
     if (stopTimer.current) { clearTimeout(stopTimer.current); stopTimer.current = null; }
   };
 
-  // Microphone. A language picked in "From": the phone's own speech recognition (live words, free). "Detect": the recording goes to the server, which finds which of the four languages it is.
+  // Microphone. A language picked in "From": the phone's own speech recognition (live words, free). "Detect": the recording goes to the server, which finds which of the five languages it is.
   const mic = async () => {
     setErr('');
     if (listening) { stopAll(); return; }

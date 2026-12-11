@@ -1455,27 +1455,28 @@ export async function transcribeStaffKhmer(env: Env, audio: { data: ArrayBuffer;
   return t.trim().slice(0, 2000);
 }
 
-export type TrLang = 'km' | 'th' | 'ms' | 'id';
-export const TR_LANGS: TrLang[] = ['km', 'th', 'ms', 'id'];
-const TR_NAME: Record<TrLang, string> = { km: 'Khmer (ភាសាខ្មែរ)', th: 'Thai (ภาษาไทย)', ms: 'Malay — Bahasa Melayu as used in Malaysia (not Indonesian)', id: 'Indonesian — Bahasa Indonesia as used in Indonesia (not Malay)' };
+export type TrLang = 'km' | 'th' | 'ms' | 'id' | 'en';
+export const TR_LANGS: TrLang[] = ['km', 'en', 'th', 'ms', 'id'];
+const TR_NAME: Record<TrLang, string> = { km: 'Khmer (ភាសាខ្មែរ)', en: 'English', th: 'Thai (ภาษาไทย)', ms: 'Malay — Bahasa Melayu as used in Malaysia (not Indonesian)', id: 'Indonesian — Bahasa Indonesia as used in Indonesia (not Malay)' };
 const TR_STYLE: Record<TrLang, string> = {
   km: 'Use natural modern Khmer (not word-for-word), polite register (ជម្រាបសួរ/សូម/បាទ/ចាស as fitting). Write numbers and Latin brand names as in the source.',
+  en: 'Use clear, natural English; keep brand and model names as written in the source.',
   th: 'Use natural Thai with polite particles (ครับ/ค่ะ) only when the source is a polite address to someone; keep it neutral otherwise. No Khmer or Lao words.',
   ms: 'Use standard Malaysian Malay vocabulary (e.g. "beg", "harga", "terima kasih"), never Indonesian-only words.',
   id: 'Use standard Indonesian vocabulary (e.g. "tas", "harga", "terima kasih"), never Malaysian-only words.',
 };
 /**
- * Accurate text translation between Khmer, Thai, Malay and Indonesian. The source language is detected when not given.
+ * Accurate text translation between Khmer, English, Thai, Malay and Indonesian. The source language is detected when not given.
  * Uses the provider's normal (main) model, not the cheap chat model: accuracy first. With `check`, the result is also
  * translated back into the source language so the person can see whether the meaning survived.
  */
 export async function translateText(env: Env, x: { text: string; to: TrLang; from?: TrLang | null; check?: boolean }): Promise<{ from: TrLang | 'other'; text: string; back: string | null }> {
-  const src = x.from ? TR_NAME[x.from] : 'Khmer, Thai, Malay or Indonesian (detect which)';
+  const src = x.from ? TR_NAME[x.from] : 'Khmer, English, Thai, Malay or Indonesian (detect which)';
   const out = await callVision(env,
-    'You are a professional human translator for Khmer, Thai, Malay and Indonesian, used by a second-hand designer-bag business. ' + TRANSLATE_RULES +
+    'You are a professional human translator for Khmer, English, Thai, Malay and Indonesian, used by a second-hand designer-bag business. ' + TRANSLATE_RULES +
     `Source language: ${src}. Target language: ${TR_NAME[x.to]}. ${TR_STYLE[x.to]} ` +
     'Keep the meaning exact: do not add, drop or soften anything; keep line breaks, lists and tone. Do not explain. If the text is already in the target language, return it unchanged. ' +
-    'Reply with JSON only: {"from":"km|th|ms|id|other","text":"…"}.',
+    'Reply with JSON only: {"from":"km|en|th|ms|id|other","text":"…"}.',
     [], x.text.slice(0, 4000), 2000, 'low');
   const o = jsonObj(out);
   const text = typeof o?.text === 'string' ? o.text.trim().slice(0, 6000) : '';
@@ -1493,14 +1494,14 @@ export async function translateText(env: Env, x: { text: string; to: TrLang; fro
   return { from, text, back };
 }
 
-/** A voice recording in Khmer, Thai, Malay or Indonesian → what was said and which of the four it was. Gemini only. Not stored. */
+/** A voice recording in Khmer, English, Thai, Malay or Indonesian → what was said and which of the five it was. Gemini only. Not stored. */
 export async function transcribeSpeech(env: Env, audio: { data: ArrayBuffer; mime: string }, hint: TrLang | null): Promise<{ lang: TrLang; text: string }> {
   if (!cleanKey(env.GEMINI_API_KEY)) throw new Error('audio_needs_gemini');
   const out = await geminiCall(env, env.GEMINI_MODEL?.trim() || DEFAULT_MODEL.gemini, {
-    system: 'You are a speech-to-text tool. The speaker uses ONE of: Khmer (km), Thai (th), Malay (ms), Indonesian (id). ' +
-      (hint ? `The speaker said it is ${TR_NAME[hint]}. ` : 'Listen carefully to decide which of the four it is; Malay and Indonesian are different languages, tell them apart by vocabulary. ') +
+    system: 'You are a speech-to-text tool. The speaker uses ONE of: Khmer (km), English (en), Thai (th), Malay (ms), Indonesian (id). ' +
+      (hint ? `The speaker said it is ${TR_NAME[hint]}. ` : 'Listen carefully to decide which of the five it is; Malay and Indonesian are different languages, tell them apart by vocabulary. ') +
       'Transcribe exactly what is said, in that language\'s own script, with natural punctuation. Never translate, answer or add anything. ' +
-      'If there is no speech or it is unintelligible, return an empty text. Reply with JSON only: {"lang":"km|th|ms|id","text":"…"}.',
+      'If there is no speech or it is unintelligible, return an empty text. Reply with JSON only: {"lang":"km|en|th|ms|id","text":"…"}.',
     turns: [{ role: 'user', content: 'Transcribe this voice recording.' }], images: [], audio, maxTokens: 1500, effort: 'low', json: true,
   });
   const o = jsonObj(out);

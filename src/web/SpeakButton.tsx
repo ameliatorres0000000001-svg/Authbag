@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useI18n } from './i18n.tsx';
 
-const BCP: Record<string, string> = { km: 'km-KH', th: 'th-TH', ms: 'ms-MY', id: 'id-ID' };
+const BCP: Record<string, string> = { km: 'km-KH', en: 'en-US', th: 'th-TH', ms: 'ms-MY', id: 'id-ID' };
 const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 
 /** The phone's own voices for a language (free, no AI). Voices load late on some phones, so ask again when they change. */
