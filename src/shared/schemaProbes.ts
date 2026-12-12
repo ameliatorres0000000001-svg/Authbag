@@ -9,4 +9,6 @@ export const SCHEMA_PROBES: { migration: string; sql: string }[] = [
   { migration: '0043_team_inbox', sql: 'SELECT status, snoozed_until, labels FROM line_contacts LIMIT 1' },
   { migration: '0043_team_inbox', sql: 'SELECT id FROM line_notes LIMIT 1' },
   { migration: '0044_quick_replies', sql: 'SELECT id FROM line_quick_replies LIMIT 1' },
+  { migration: '0045_fb_posts', sql: 'SELECT id, status, target_kh FROM fb_posts LIMIT 1' },
+  { migration: '0045_fb_posts', sql: 'SELECT id FROM fb_post_photos LIMIT 1' },
 ];

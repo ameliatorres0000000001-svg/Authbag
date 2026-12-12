@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.ts';
 import { useI18n } from '../i18n.tsx';
 import { MeContext } from '../App.tsx';
+import FbPosts from '../FbPosts.tsx';
 import AsiReferences from '../AsiReferences.tsx';
 import { Badge, Field, Notice, Page, errText } from '../ui.tsx';
 import DateCodeAppearanceCard, { DateCodeGuide } from '../DateCodeAppearance.tsx';
@@ -50,7 +51,7 @@ export default function AdminPanel() {
   };
 
   const admin = ADMIN_ROLES.includes(me.role);
-  const tabs = ([['today', '📥'], ['leads', '🎯'], ['skills', '🧠'], ['library', '📚'], ['paint', '🎨'], ['market', '📈'], ['settings', '⚙️']] as const).filter(([k]) => (k !== 'leads' || SHOW_LEADS) && (k !== 'market' || SHOW_MARKET)).filter(([k]) => admin || k === 'today' || k === 'leads' || k === 'skills' || k === 'library' || k === 'settings');
+  const tabs = ([['today', '📥'], ['leads', '🎯'], ['skills', '🧠'], ['library', '📚'], ['paint', '🎨'], ['market', '📈'], ['posts', '📣'], ['settings', '⚙️']] as const).filter(([k]) => (k !== 'leads' || SHOW_LEADS) && (k !== 'market' || SHOW_MARKET)).filter(([k]) => admin || k === 'today' || k === 'leads' || k === 'skills' || k === 'library' || k === 'settings');
   const asked = sp.get('tab');
   const tab = tabs.some(([k]) => k === asked) ? asked! : 'today';
 
@@ -81,6 +82,7 @@ export default function AdminPanel() {
           )}
           {tab === 'paint' && <><PaintAdmin /><CareAdmin /></>}
           {tab === 'market' && <MarketAdmin />}
+          {tab === 'posts' && <FbPosts />}
           {tab === 'skills' && <>{admin && <AsiReferences />}<SkillsAdmin /></>}
           {tab === 'leads' && <LeadsAdmin initialCountry={sp.get('country')} />}
           {tab === 'settings' && <>{admin && <><ExpertReviewCard owner={me.role === 'owner'} /><MembershipSettingsCard /><ExpertsCard /><ContactAdmin /><VerifyAdmin /></>}<AdminTools /></>}

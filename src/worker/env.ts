@@ -46,6 +46,10 @@ export interface Env {
   WHATSAPP_APP_SECRET?: string;
   WHATSAPP_VERIFY_TOKEN?: string;
   WHATSAPP_API_VERSION?: string;
+  /** Facebook Page publishing (Meta Graph API): Page id and a Page access token — secrets; API version optional (default as WhatsApp) */
+  FB_PAGE_ID?: string;
+  FB_PAGE_TOKEN?: string;
+  FB_API_VERSION?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;

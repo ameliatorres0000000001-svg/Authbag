@@ -1148,6 +1148,27 @@ export async function draftOutreach(env: Env, x: { country: 'TH' | 'MY' | 'ID'; 
   return { message, meaning: typeof o?.meaning === 'string' ? o.meaning.trim().slice(0, 1500) : '' };
 }
 
+/**
+ * A Khmer Facebook Page post for the shop's own bag photos, aimed at buyers in Cambodia. The AI only drafts: staff read, edit and
+ * approve it before it is sent. It describes only what is visible (plus the staff note), never says or implies a bag is genuine,
+ * never writes a price, stock count, discount or fake urgency. The caption is also passed through the wording filters.
+ */
+export async function draftFacebookPost(env: Env, x: { images: VisionImage[]; note: string; shopName: string }): Promise<{ caption: string; tip: string }> {
+  const text = await callVision(env,
+    'You write one Facebook Page post in Khmer (ភាសាខ្មែរ) for a second-hand designer bag shop. The readers are shoppers in Cambodia who scroll fast, so the post must make them stop and read. ' +
+    'Structure: (1) a first line hook of at most 12 words with one emoji, (2) two to four short lines about what is really visible in the photos: colour, shape, size feel, material look, hardware colour, condition you can see, (3) one line inviting people to send a message to the Page to ask for more photos and details, (4) three to five hashtags mixing Khmer and Latin. ' +
+    'Use short lines, natural spoken Khmer, at most 3 emoji. ' +
+    `${NO_VERDICT} Use ONLY what you can see and what the staff note says: never write a price, discount, stock count, size in cm, or any guarantee, and never create fake urgency ("last one", "today only"). Name the brand or model only when the staff note gives it or it is plainly printed in the photo. ` +
+    'Also write "tip": one short Khmer sentence for the staff on how to get more people to read it (for example which photo should come first or what to add to the photos). ' +
+    'Reply with JSON only: {"caption":"…","tip":"…"}',
+    x.images.slice(0, 4), `Shop: ${x.shopName || '(no name)'}\nStaff note (may be empty): ${x.note.trim().slice(0, 500) || '(none)'}`, 1500, 'low');
+  const o = parseObj(text);
+  const caption = typeof o?.caption === 'string' ? noVerdictKm(noVerdict(o.caption.trim())).slice(0, 2500) : '';
+  if (caption.length < 10) throw new Error('ai_empty');
+  const tip = typeof o?.tip === 'string' ? noVerdictKm(noVerdict(o.tip.trim())).slice(0, 300) : '';
+  return { caption, tip };
+}
+
 export const SURFACE_NAME: Record<string, string> = Object.fromEntries(LEATHERS.map((l) => [l.key, l.ai]));
 const steps = (v: unknown, n = 10) => (Array.isArray(v) ? v : []).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, n).map((x) => x.slice(0, 400));
 const parseObj = (text: string): any => { const a = text.indexOf('{'), b = text.lastIndexOf('}'); try { return a >= 0 && b > a ? JSON.parse(text.slice(a, b + 1)) : null; } catch { return null; } };
