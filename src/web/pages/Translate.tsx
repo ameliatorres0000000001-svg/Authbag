@@ -35,11 +35,27 @@ export default function TranslatePage() {
   const [draft, setDraft] = useState<{ text: string; n: number }>({ text: '', n: 0 });
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState<L | null>(null);
+  // what the microphone shows while it listens: seconds, how loud the voice is, whether any voice / words arrived, and the upload step
+  const [secs, setSecs] = useState(0);
+  const [level, setLevel] = useState(0);
+  const [voice, setVoice] = useState(false);
+  const [gotWords, setGotWords] = useState(false);
+  const [native, setNative] = useState(false);
+  const [sending, setSending] = useState(false);
+  const meter = useRef<{ raf: number; ctx: AudioContext | null; timer: ReturnType<typeof setInterval> | null }>({ raf: 0, ctx: null, timer: null });
   const recRef = useRef<MediaRecorder | null>(null);
   const srRef = useRef<SR | null>(null);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => { try { srRef.current?.stop(); } catch { /* already stopped */ } if (recRef.current?.state === 'recording') recRef.current.stop(); if (stopTimer.current) clearTimeout(stopTimer.current); }, []);
+  const endMeter = () => {
+    const m = meter.current;
+    if (m.raf) cancelAnimationFrame(m.raf);
+    if (m.timer) clearInterval(m.timer);
+    try { void m.ctx?.close(); } catch { /* already closed */ }
+    meter.current = { raf: 0, ctx: null, timer: null };
+    setLevel(0);
+  };
+  useEffect(() => () => { try { srRef.current?.stop(); } catch { /* already stopped */ } if (recRef.current?.state === 'recording') recRef.current.stop(); if (stopTimer.current) clearTimeout(stopTimer.current); endMeter(); }, []);
 
   const translate = async (src: string, fromLang: L | 'auto' = from, toLang: L = to) => {
     if (!src.trim()) return;
@@ -71,26 +87,30 @@ export default function TranslatePage() {
     try { srRef.current?.stop(); } catch { /* already stopped */ }
     if (recRef.current?.state === 'recording') recRef.current.stop();
     if (stopTimer.current) { clearTimeout(stopTimer.current); stopTimer.current = null; }
+    endMeter();
   };
 
-  // Microphone. A language picked in "From": the phone's own speech recognition (live words, free). "Detect": the recording goes to the server, which finds which of the five languages it is.
+  // Microphone. Khmer, and "Detect": the recording goes to the server (Gemini), which is far better at Khmer than a phone's own dictation;
+  // while it records, the screen shows how loud your voice is, and it stops by itself after 2 seconds of quiet once you have spoken.
+  // Thai / Malay / Indonesian / English picked in "From": the phone's own speech recognition (live words, free).
+  const startClock = () => { setSecs(0); setVoice(false); setGotWords(false); meter.current.timer = setInterval(() => setSecs((n) => n + 1), 1000); };
   const mic = async () => {
     setErr('');
     if (listening) { stopAll(); return; }
     const Ctor = speechCtor();
-    if (from !== 'auto' && Ctor) {
+    if (from !== 'auto' && from !== 'km' && Ctor) {
       const sr = new Ctor();
       sr.lang = LANGS.find((l) => l.k === from)!.sr; sr.continuous = true; sr.interimResults = true;
       let finalText = text.trim() ? text.trim() + ' ' : '';
       sr.onresult = (e: any) => {
         let interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript; }
-        setText((finalText + interim).slice(0, 3000));
+        setGotWords(true); setText((finalText + interim).slice(0, 3000));
       };
       sr.onerror = (e: any) => { if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') setErr(t('tr.micDenied')); else if (e?.error && e.error !== 'no-speech' && e.error !== 'aborted') { setErr(t('tr.micFallback')); } };
-      sr.onend = () => { setListening(false); srRef.current = null; const out = finalText.trim(); if (out) { setText(out); translate(out); } };
-      srRef.current = sr; setListening(true);
-      try { sr.start(); } catch { setListening(false); }
+      sr.onend = () => { setListening(false); srRef.current = null; endMeter(); const out = finalText.trim(); if (out) { setText(out); translate(out); } };
+      srRef.current = sr; setNative(true); setListening(true); startClock();
+      try { sr.start(); } catch { setListening(false); endMeter(); }
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setErr(t('tr.micNo')); return; }
@@ -101,22 +121,42 @@ export default function TranslatePage() {
     r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     r.onstop = async () => {
       stream.getTracks().forEach((x) => x.stop());
-      setListening(false);
+      endMeter(); setListening(false);
       const blob = new Blob(chunks, { type: r.mimeType || 'audio/webm' });
       if (blob.size < 1500) { setErr(t('tr.micShort')); return; }
-      setBusy(true);
+      setBusy(true); setSending(true);
       try {
         const fd = new FormData(); fd.append('audio', blob, 'voice'); if (from !== 'auto') fd.append('from', from);
         const v = await api.post<{ lang: L; text: string }>('/api/translate/voice', fd);
-        setHeard(v.lang); setText(v.text.slice(0, 3000));
+        setHeard(v.lang); setText(v.text.slice(0, 3000)); setSending(false);
         await translate(v.text, v.lang);
       } catch (e) {
         const code = (e as { body?: { error?: string } }).body?.error;
-        setErr(code === 'audio_needs_gemini' ? t('tr.micNeedsGemini') : code === 'audio_unclear' ? t('tr.micUnclear') : errText(e));
+        setErr(code === 'audio_needs_gemini' ? t(from === 'km' ? 'tr.micKmNeedsGemini' : 'tr.micNeedsGemini') : code === 'audio_unclear' ? t('tr.micUnclear') : errText(e));
         setBusy(false);
-      }
+      } finally { setSending(false); }
     };
-    recRef.current = r; r.start(); setListening(true);
+    recRef.current = r; setNative(false); setListening(true); startClock(); r.start();
+    // a live loudness meter from the same microphone, and the automatic stop after the speaker has finished
+    try {
+      const AC: typeof AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AC();
+      void ctx.resume?.();
+      const an = ctx.createAnalyser(); an.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      let heardVoice = false, last = Date.now();
+      const tick = () => {
+        an.getByteTimeDomainData(buf);
+        let sum = 0; for (const v of buf) { const d = (v - 128) / 128; sum += d * d; }
+        const lv = Math.min(1, Math.sqrt(sum / buf.length) * 4);
+        setLevel(lv);
+        if (lv > 0.12) { last = Date.now(); if (!heardVoice) { heardVoice = true; setVoice(true); } }
+        if (heardVoice && Date.now() - last > 2000 && r.state === 'recording') { r.stop(); return; }
+        meter.current.raf = requestAnimationFrame(tick);
+      };
+      meter.current.ctx = ctx; meter.current.raf = requestAnimationFrame(tick);
+    } catch { /* no meter on this browser: recording still works, stop with the button */ }
     stopTimer.current = setTimeout(() => { if (r.state === 'recording') r.stop(); }, 60000);
   };
 
@@ -145,12 +185,28 @@ export default function TranslatePage() {
           {shownFrom && <div className="mb-1 text-xs text-muted">{shownFrom}</div>}
           <div className="flex items-start gap-2">
             <textarea className="min-h-[7rem] w-full resize-none border-0 bg-transparent p-1 text-lg outline-none" maxLength={3000} value={text}
-              onChange={(e) => setText(e.target.value)} placeholder={listening ? t('tr.listening') : t('tr.placeholder')} aria-label={t('tr.from')} />
+              onChange={(e) => setText(e.target.value)} placeholder={listening ? t(native ? 'tr.wordsHere' : 'tr.speakNow') : t('tr.placeholder')} aria-label={t('tr.from')} />
             {text && <button type="button" onClick={clear} className="shrink-0 rounded-full p-2 text-muted" aria-label={t('tr.clear')}>✕</button>}
           </div>
           <div className="mt-2 flex items-center justify-between gap-2">
             <MicButton listening={listening} disabled={busy && !listening} onClick={mic} label={listening ? t('tr.micStop') : t('tr.mic')} size={60} />
-            <span className="min-w-0 flex-1 truncate text-center text-xs text-muted">{listening ? t('tr.listening') : `${text.length}/3000`}</span>
+            {listening || sending ? (
+              <div className="min-w-0 flex-1" role="status" aria-live="polite">
+                {!native && listening && (
+                  <div className="mb-1 flex h-9 items-center justify-center gap-1" aria-hidden>
+                    {[0.5, 0.8, 1, 0.7, 0.9, 0.6, 1, 0.75, 0.5].map((f, i) => <span key={i} className="w-1.5 rounded-full bg-counterfeit transition-[height] duration-75" style={{ height: `${6 + level * 30 * f}px` }} />)}
+                  </div>
+                )}
+                <p className="text-center text-sm font-medium">
+                  {sending ? `⏳ ${t('tr.transcribing')}`
+                    : native ? `🎙 ${t('tr.listening')} ${secs}s`
+                    : voice ? `🟢 ${t('tr.heard')} · ${secs}s`
+                    : secs >= 3 ? `⚠️ ${t('tr.quiet')}` : `🎙 ${t('tr.speakNow')}`}
+                </p>
+                {listening && native && secs >= 6 && !gotWords && <p className="mt-0.5 text-center text-xs text-review">⚠️ {t('tr.noWords')}</p>}
+                {listening && !native && <p className="mt-0.5 text-center text-[11px] text-muted">{t('tr.autoStop')}</p>}
+              </div>
+            ) : <span className="min-w-0 flex-1 truncate text-center text-xs text-muted">{`${text.length}/3000`}</span>}
           </div>
           {!listening && srcLang && <div className="mt-2"><SpeakButton text={text} lang={srcLang} size="sm" /></div>}
         </div>
