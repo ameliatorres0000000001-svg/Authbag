@@ -8,7 +8,9 @@ import {
 } from './lib.ts';
 import { resolveTemplates, runEvaluation } from './evaluate.ts';
 import { secretPresent, testProvider, type ProviderConfig } from './providers.ts';
-import { assessVerification, reviewModel, providerChain, testAi, testWebSearch, anthropicKeyKind, bedrockRegion, gatewayUrl, OUT_LANGS, type OutLang, translatePoints, writeModelGuide, suggestModelForPhoto, aiConfigured, aiModel, aiProvider, analyzeDateCodeAppearance, findPhotoRegions, identifyStyleCode, explainDifferences, suggestFocusRegions, suggestObservations, suggestTeachingPoints, chatAssistant, type ShopPaint, draftCareLesson, draftSkill, findTiktokSellers, draftOutreach, translateInbound, transcribeStaffKhmer, translateText, transcribeSpeech, TR_LANGS, type TrLang, translateOutbound, transcribeInbound, toChatLang, CHAT_LANGS, type ChatLang, paintMethod, repairAdvice, identifyLeather, workspaceAnswer, readPaintTube, researchPaintProduct, identifyBag, researchMarket, guidePoints, analyzeStructure, mentorAnswer } from './vision.ts';
+import { assessVerification, reviewModel, providerChain, testAi, testWebSearch, anthropicKeyKind, bedrockRegion, gatewayUrl, OUT_LANGS, type OutLang, translatePoints, writeModelGuide, suggestModelForPhoto, aiConfigured, aiModel, aiProvider, analyzeDateCodeAppearance, findPhotoRegions, identifyStyleCode, explainDifferences, suggestFocusRegions, suggestObservations, suggestTeachingPoints, chatAssistant, type ShopPaint, draftCareLesson, draftSkill, findTiktokSellers, draftOutreach, translateInbound, transcribeStaffKhmer, translateText, transcribeSpeech, TR_LANGS, type TrLang, translateOutbound, transcribeInbound, toChatLang, CHAT_LANGS, type ChatLang, paintMethod, repairAdvice, identifyLeather, workspaceAnswer, readPaintTube, researchPaintProduct, identifyBag, researchMarket, guidePoints, analyzeStructure, mentorAnswer, draftFacebookPost } from './vision.ts';
+import { fbCheck, fbConfigured, fbPublish } from './facebook.ts';
+import { checkCaption, scheduleCheck } from '../shared/fbPost.ts';
 import { checkMeasurement, checkQuick, colourDiff, deltaE2000, labToHex, matchLevel, measuredLab, quickLab } from '../shared/color.ts';
 import { isValidRect } from '../shared/marks.ts';
 import { notifyStaff, notifyUser, vapidKeys } from './push.ts';
@@ -2428,6 +2430,114 @@ app.post('/api/line/quick', need(ADMINS), async (c) => {
 app.delete('/api/line/quick/:id', need(ADMINS), async (c) => {
   await c.env.DB.prepare('DELETE FROM line_quick_replies WHERE id = ?').bind(c.req.param('id')).run();
   await audit(c.env, c.get('user').id, 'line.quick_delete', 'line_quick_reply', c.req.param('id'), {});
+  return c.json({ ok: true });
+});
+
+// ───────────────────────── Facebook Page posts ─────────────────────────
+// The AI drafts a Khmer caption from the shop's own photos. Staff read, edit and approve; only then is it sent to the Page
+// (now, or scheduled). Photos stay in R2 only until the post is sent. Audit entries carry no caption text.
+const MAX_FB_PHOTOS = 6;
+const MAX_FB_PHOTO_BYTES = 8 * 1024 * 1024;
+
+app.get('/api/fb/status', need(ADMINS), (c) => c.json({ configured: fbConfigured(c.env), aiConfigured: aiConfigured(c.env) }));
+app.post('/api/fb/check', need(ADMINS), async (c) => c.json(await fbCheck(c.env)));
+
+app.get('/api/fb/posts', need(ADMINS), async (c) => {
+  const rows = (await c.env.DB.prepare(`SELECT p.id, p.caption, p.tip, p.status, p.scheduled_for, p.target_kh, p.fb_post_id, p.error, p.created_at, p.sent_at,
+      (SELECT group_concat(id) FROM (SELECT id FROM fb_post_photos WHERE post_id = p.id ORDER BY sort)) AS photo_ids
+    FROM fb_posts p ORDER BY p.created_at DESC LIMIT 30`).all<Record<string, any>>()).results;
+  return c.json({ rows: rows.map((r) => ({ ...r, photo_ids: r.photo_ids ? String(r.photo_ids).split(',') : [], check: checkCaption(r.caption) })) });
+});
+
+app.get('/api/fb/posts/:id/photo/:pid', need(ADMINS), async (c) => {
+  const row = await c.env.DB.prepare('SELECT r2_key, mime FROM fb_post_photos WHERE id = ? AND post_id = ?').bind(c.req.param('pid'), c.req.param('id')).first<{ r2_key: string; mime: string }>();
+  const obj = row && (await c.env.VAULT.get(row.r2_key));
+  if (!row || !obj) return c.json({ error: 'not_found' }, 404);
+  return new Response(obj.body, { headers: { 'content-type': row.mime, 'cache-control': 'private, max-age=300' } });
+});
+
+/** Step 1: photos (+ a short note) → the AI writes a draft caption. Nothing is sent to Facebook. */
+app.post('/api/fb/posts', need(ADMINS), async (c) => {
+  if (!aiConfigured(c.env)) return c.json({ error: 'ai_not_configured' }, 501);
+  const form = await c.req.formData();
+  const files = form.getAll('photos').filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) return c.json({ error: 'photos_required' }, 400);
+  if (files.length > MAX_FB_PHOTOS) return c.json({ error: 'too_many_photos', max: MAX_FB_PHOTOS }, 400);
+  const photos: { data: ArrayBuffer; mime: string }[] = [];
+  for (const f of files) {
+    if (f.size > MAX_FB_PHOTO_BYTES) return c.json({ error: 'file_too_large', maxBytes: MAX_FB_PHOTO_BYTES }, 413);
+    const data = await f.arrayBuffer();
+    const mime = sniffImage(new Uint8Array(data, 0, 16));
+    if (!mime) return c.json({ error: 'not_a_supported_image' }, 415);
+    photos.push({ data, mime });
+  }
+  const note = String(form.get('note') ?? '').slice(0, 500);
+  let draft;
+  try { draft = await asFeature('fb_post', () => draftFacebookPost(c.env, { images: photos, note, shopName: '' })); }
+  catch (e) { const m = String((e as Error).message ?? e); console.error('fb draft failed:', m); return c.json({ error: m.startsWith('ai_') ? m : 'ai_failed' }, 502); }
+  const id = uid('fb_');
+  await c.env.DB.prepare('INSERT INTO fb_posts (id, caption, tip, created_by) VALUES (?, ?, ?, ?)').bind(id, draft.caption, draft.tip || null, c.get('user').id).run();
+  for (const [i, p] of photos.entries()) {
+    const pid = uid('fp_'); const key = `fb/${id}/${pid}`;
+    await c.env.VAULT.put(key, p.data, { httpMetadata: { contentType: p.mime } });
+    await c.env.DB.prepare('INSERT INTO fb_post_photos (id, post_id, r2_key, mime, sort) VALUES (?, ?, ?, ?, ?)').bind(pid, id, key, p.mime, i).run();
+  }
+  await audit(c.env, c.get('user').id, 'fb.draft', 'fb_post', id, { photos: photos.length });
+  return c.json({ ok: true, id });
+});
+
+/** Staff edit the caption (and the Cambodia-audience switch) before approving. */
+app.put('/api/fb/posts/:id', need(ADMINS), async (c) => {
+  const b = await parse(c, z.object({ caption: z.string().trim().min(1).max(3000), target_kh: z.boolean() }));
+  const r = await c.env.DB.prepare("UPDATE fb_posts SET caption = ?, target_kh = ? WHERE id = ? AND status IN ('draft', 'failed')").bind(b.caption, b.target_kh ? 1 : 0, c.req.param('id')).run();
+  if (!r.meta.changes) return c.json({ error: 'not_editable' }, 409);
+  await audit(c.env, c.get('user').id, 'fb.edit', 'fb_post', c.req.param('id'), {});
+  return c.json({ ok: true });
+});
+
+/** Step 2, the approval: a staff member sends the post now or schedules it. Wording that calls a bag genuine is refused. */
+app.post('/api/fb/posts/:id/send', need(ADMINS), async (c) => {
+  const b = await parse(c, z.object({ scheduleAt: z.string().max(40).nullable().optional() }));
+  if (!fbConfigured(c.env)) return c.json({ error: 'fb_not_configured' }, 501);
+  const id = c.req.param('id');
+  const post = await c.env.DB.prepare("SELECT caption, target_kh FROM fb_posts WHERE id = ? AND status IN ('draft', 'failed')").bind(id).first<{ caption: string; target_kh: number }>();
+  if (!post) return c.json({ error: 'not_sendable' }, 409);
+  const check = checkCaption(post.caption);
+  if (check.blocked.length) return c.json({ error: 'claim_words', words: check.blocked }, 400);
+  let when: Date | null = null;
+  if (b.scheduleAt) {
+    when = new Date(b.scheduleAt);
+    const s = scheduleCheck(when);
+    if (s !== 'ok') return c.json({ error: `schedule_${s}` }, 400);
+  }
+  const rows = (await c.env.DB.prepare('SELECT r2_key, mime FROM fb_post_photos WHERE post_id = ? ORDER BY sort').bind(id).all<{ r2_key: string; mime: string }>()).results;
+  if (!rows.length) return c.json({ error: 'photos_required' }, 400);
+  const photos: { data: ArrayBuffer; mime: string }[] = [];
+  for (const r of rows) { const o = await c.env.VAULT.get(r.r2_key); if (o) photos.push({ data: await o.arrayBuffer(), mime: r.mime }); }
+  if (!photos.length) return c.json({ error: 'photos_required' }, 400);
+  try {
+    const sent = await fbPublish(c.env, { caption: post.caption, photos, scheduleAt: when, cambodia: !!post.target_kh });
+    await c.env.DB.prepare("UPDATE fb_posts SET status = ?, scheduled_for = ?, fb_post_id = ?, error = NULL, approved_by = ?, sent_at = ?, target_kh = ? WHERE id = ?")
+      .bind(when ? 'scheduled' : 'posted', when ? when.toISOString() : null, sent.id, c.get('user').id, nowIso(), sent.targeted ? 1 : 0, id).run();
+    // the photos now live on Facebook: ours are deleted
+    for (const r of rows) await c.env.VAULT.delete(r.r2_key).catch(() => undefined);
+    await c.env.DB.prepare('DELETE FROM fb_post_photos WHERE post_id = ?').bind(id).run();
+    await audit(c.env, c.get('user').id, when ? 'fb.schedule' : 'fb.post', 'fb_post', id, { photos: photos.length, kh: sent.targeted });
+    return c.json({ ok: true, id: sent.id, scheduled: !!when, targeted: sent.targeted });
+  } catch (e) {
+    const m = String((e as Error).message ?? e).slice(0, 300);
+    console.error('fb publish failed:', m.slice(0, 80));
+    await c.env.DB.prepare("UPDATE fb_posts SET status = 'failed', error = ? WHERE id = ?").bind(m, id).run();
+    return c.json({ error: 'fb_failed', detail: m }, 502);
+  }
+});
+
+app.delete('/api/fb/posts/:id', need(ADMINS), async (c) => {
+  const id = c.req.param('id');
+  const rows = (await c.env.DB.prepare('SELECT r2_key FROM fb_post_photos WHERE post_id = ?').bind(id).all<{ r2_key: string }>()).results;
+  for (const r of rows) await c.env.VAULT.delete(r.r2_key).catch(() => undefined);
+  await c.env.DB.prepare('DELETE FROM fb_posts WHERE id = ?').bind(id).run();
+  await audit(c.env, c.get('user').id, 'fb.delete', 'fb_post', id, {});
   return c.json({ ok: true });
 });
 
