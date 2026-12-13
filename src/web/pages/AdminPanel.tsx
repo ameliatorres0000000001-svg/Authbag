@@ -20,7 +20,7 @@ import PaintAdmin from '../PaintAdmin.tsx';
 import SkillsAdmin from '../SkillsAdmin.tsx';
 import { SHOW_LEADS, SHOW_MARKET } from '../features.ts';
 import LeadsAdmin from '../Leads.tsx';
-import AdminTools, { AiCheck, AiTrackCard, ContactAdmin, ExpertReviewCard, ExpertsCard, NotifyCard, VerifyQueue } from '../AdminTools.tsx';
+import AdminTools, { AiCheck, AiTrackCard, ModelReadiness, ContactAdmin, ExpertReviewCard, ExpertsCard, NotifyCard, VerifyQueue } from '../AdminTools.tsx';
 
 interface Tax { brands: { id: string; name: string }[]; models: { id: string; brand_id: string; name: string }[] }
 interface Comp { code: string; name_en: string; name_km: string }
@@ -83,7 +83,7 @@ export default function AdminPanel() {
           {tab === 'paint' && <><PaintAdmin /><CareAdmin /></>}
           {tab === 'market' && <MarketAdmin />}
           {tab === 'posts' && <FbPosts />}
-          {tab === 'skills' && <>{admin && <AsiReferences />}<SkillsAdmin /></>}
+          {tab === 'skills' && <><ModelReadiness />{admin && <AsiReferences />}<SkillsAdmin /></>}
           {tab === 'leads' && <LeadsAdmin initialCountry={sp.get('country')} />}
           {tab === 'settings' && <>{admin && <><ExpertReviewCard owner={me.role === 'owner'} /><MembershipSettingsCard /><ExpertsCard /><ContactAdmin /><VerifyAdmin /></>}<AdminTools /></>}
         </div>

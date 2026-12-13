@@ -11,6 +11,7 @@ import { secretPresent, testProvider, type ProviderConfig } from './providers.ts
 import { assessVerification, reviewModel, providerChain, testAi, testWebSearch, anthropicKeyKind, bedrockRegion, gatewayUrl, OUT_LANGS, type OutLang, translatePoints, writeModelGuide, suggestModelForPhoto, aiConfigured, aiModel, aiProvider, analyzeDateCodeAppearance, findPhotoRegions, identifyStyleCode, explainDifferences, suggestFocusRegions, suggestObservations, suggestTeachingPoints, chatAssistant, type ShopPaint, draftCareLesson, draftSkill, findTiktokSellers, draftOutreach, translateInbound, transcribeStaffKhmer, translateText, transcribeSpeech, TR_LANGS, type TrLang, translateOutbound, transcribeInbound, toChatLang, CHAT_LANGS, type ChatLang, paintMethod, repairAdvice, identifyLeather, workspaceAnswer, readPaintTube, researchPaintProduct, identifyBag, researchMarket, guidePoints, analyzeStructure, mentorAnswer, draftFacebookPost } from './vision.ts';
 import { fbCheck, fbConfigured, fbPublish } from './facebook.ts';
 import { checkCaption, scheduleCheck } from '../shared/fbPost.ts';
+import { coverageOf, KEY_COMPONENTS } from '../shared/modelCoverage.ts';
 import { checkMeasurement, checkQuick, colourDiff, deltaE2000, labToHex, matchLevel, measuredLab, quickLab } from '../shared/color.ts';
 import { isValidRect } from '../shared/marks.ts';
 import { notifyStaff, notifyUser, vapidKeys } from './push.ts';
@@ -2207,6 +2208,30 @@ async function aiTrack(env: AppEnv['Bindings']) {
   return trackRecord(rows);
 }
 app.get('/api/admin/ai/track', need(STAFF), async (c) => c.json(await aiTrack(c.env)));
+
+/** Per-model "how ready is the AI" board: counts only what staff have approved / verified for that EXACT model (never another model). */
+app.get('/api/admin/ai/coverage', need(STAFF), async (c) => {
+  const db = c.env.DB;
+  const models = (await db.prepare(`SELECT m.id, m.name, m.status, b.name AS brand FROM models m JOIN brands b ON b.id = m.brand_id WHERE m.status <> 'RETIRED' ORDER BY b.name, m.name`).all<{ id: string; name: string; status: string; brand: string }>()).results;
+  const photos = (await db.prepare(`SELECT model_id, component_code, COUNT(*) AS n FROM reference_assets WHERE model_id IS NOT NULL AND status = 'approved' AND label = 'authentic' GROUP BY model_id, component_code`).all<{ model_id: string; component_code: string | null; n: number }>()).results;
+  const points = (await db.prepare(`SELECT a.model_id, COUNT(*) AS n FROM reference_points p JOIN reference_assets a ON a.id = p.asset_id WHERE a.model_id IS NOT NULL AND a.status = 'approved' AND a.label = 'authentic' AND p.source <> 'ai_suggested' GROUP BY a.model_id`).all<{ model_id: string; n: number }>()).results;
+  const guides = new Set((await db.prepare(`SELECT model_id FROM model_guides WHERE status = 'approved'`).all<{ model_id: string }>()).results.map((r) => r.model_id));
+  const asi = new Set((await db.prepare(`SELECT model_id FROM asi_references WHERE verification_status = 'verified' AND model_id IS NOT NULL`).all<{ model_id: string }>().catch(() => ({ results: [] as { model_id: string }[] }))).results.map((r) => r.model_id));
+  const skills = (await db.prepare(`SELECT brand, keywords FROM ai_skills WHERE status = 'active' AND area IN ('all','check','identify')`).all<{ brand: string | null; keywords: string | null }>()).results;
+  const answered = (await db.prepare(`SELECT model_text, COUNT(*) AS n FROM verify_requests WHERE expert_outcome IS NOT NULL AND model_text IS NOT NULL GROUP BY model_text`).all<{ model_text: string; n: number }>().catch(() => ({ results: [] as { model_text: string; n: number }[] }))).results;
+  const out = models.map((m) => {
+    const mine = photos.filter((p) => p.model_id === m.id);
+    const refPhotos = mine.reduce((a, p) => a + p.n, 0);
+    const keyParts = KEY_COMPONENTS.filter((k) => mine.some((p) => p.component_code === k));
+    const nm = m.name.toLowerCase();
+    const nSkills = skills.filter((k) => (k.brand ? k.brand.toLowerCase() === m.brand.toLowerCase() : false) || (k.keywords ? k.keywords.toLowerCase().split(/[,;\n]+/).some((w) => w.trim().length > 2 && nm.includes(w.trim())) : false)).length;
+    const pts = points.find((p) => p.model_id === m.id)?.n ?? 0;
+    const cov = coverageOf({ refPhotos, keyParts: [...keyParts], points: pts, guideApproved: guides.has(m.id), skills: nSkills, asi: asi.has(m.id) });
+    const experts = answered.filter((a) => a.model_text.toLowerCase().includes(nm)).reduce((x, a) => x + a.n, 0);
+    return { id: m.id, brand: m.brand, name: m.name, level: cov.level, gaps: cov.gaps, refPhotos, keyParts, points: pts, guide: guides.has(m.id), skills: nSkills, asi: asi.has(m.id), experts };
+  });
+  return c.json({ models: out });
+});
 
 /** Staff can also answer from the web (e.g. when Telegram is down). Same four outcomes. */
 app.post('/api/verify/:id/answer', need(STAFF), async (c) => {

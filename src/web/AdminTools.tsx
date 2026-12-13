@@ -298,6 +298,34 @@ export function ContactAdmin() {
   );
 }
 
+/** Per model: how much the AI has to work with, and what to teach next. A guideline, not measured accuracy. */
+export function ModelReadiness() {
+  const { t } = useI18n();
+  type Row = { id: string; brand: string; name: string; level: 'none' | 'low' | 'medium' | 'high'; gaps: string[]; refPhotos: number; keyParts: string[]; points: number; guide: boolean; skills: number; asi: boolean; experts: number };
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { api.get('/api/admin/ai/coverage').then((d: { models: Row[] }) => setRows(d.models)).catch((e) => setErr(errText(e))); }, []);
+  const icon = { none: '⚪', low: '🔴', medium: '🟠', high: '🟢' } as const;
+  return (
+    <div className="card space-y-2">
+      <div className="font-semibold">🧪 {t('mr.title')}</div>
+      <p className="text-xs text-muted">{t('mr.help')}</p>
+      {err && <p className="text-xs">{err}</p>}
+      {rows && rows.length === 0 && <p className="text-sm text-muted">{t('noData')}</p>}
+      {rows?.map((r) => (
+        <div key={r.id} className="rounded-xl border border-line p-2 text-sm space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="font-medium min-w-0 flex-1 truncate">{r.brand} · {r.name}</span>
+            <span className="text-xs whitespace-nowrap">{icon[r.level]} {t(`mr.lv.${r.level}`)}</span>
+          </div>
+          <div className="text-xs text-muted">{t('mr.photos')} {r.refPhotos} · {t('mr.points')} {r.points} · skill {r.skills} · {t('mr.experts')} {r.experts}{r.guide ? ` · ${t('mr.guide')}` : ''}{r.asi ? ' · ASI' : ''}</div>
+          {r.gaps.length > 0 && <div className="text-xs">{t('mr.todo')}: {r.gaps.map((g) => t(`mr.gap.${g}`)).join(', ')}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The AI's track record: how often its suggested outcome matched the expert's answer (updates with every answer). */
 export function AiTrackCard() {
   const { t } = useI18n();
