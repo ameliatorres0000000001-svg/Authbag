@@ -1,6 +1,6 @@
 // Anajak Secondhand service worker: makes the app installable and keeps the shell available offline.
 // API calls and photos are never cached here, so every reading always comes from the server.
-const SHELL = 'hengz-shell-v4';
+const SHELL = 'hengz-shell-v5';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png'])).then(() => self.skipWaiting()));
@@ -19,7 +19,12 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(req).catch(() => caches.match('/')));
     return;
   }
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  if (url.pathname.startsWith('/icons/')) {
+    // icons keep the same file name when the logo changes: network first, the cached copy only when offline
+    e.respondWith(fetch(req).then((r) => { if (r.ok) caches.open(SHELL).then((c) => c.put(req, r.clone())); return r; }).catch(() => caches.match(req)));
+    return;
+  }
+  if (url.pathname.startsWith('/assets/')) {
     // hashed build files never change: cache after the first load
     // never keep an HTML answer (the SPA fallback for a missing file) as a stylesheet/script: that left the app unstyled
     const good = (r) => r.ok && !(r.headers.get('content-type') || '').includes('text/html');
