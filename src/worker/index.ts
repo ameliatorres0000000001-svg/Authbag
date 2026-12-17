@@ -2233,6 +2233,27 @@ app.get('/api/admin/ai/coverage', need(STAFF), async (c) => {
   return c.json({ models: out });
 });
 
+/** Setup checklist for the owner: what is ready and what is still empty. Only counts and yes/no flags; never a secret value. */
+app.get('/api/admin/setup', need(ADMINS), async (c) => {
+  const n = async (sql: string) => (await c.env.DB.prepare(sql).first<{ n: number }>().catch(() => null))?.n ?? 0;
+  const [models, refs, points, experts, answered, staff, skills] = await Promise.all([
+    n(`SELECT COUNT(*) AS n FROM models WHERE status <> 'RETIRED'`),
+    n(`SELECT COUNT(*) AS n FROM reference_assets WHERE status = 'approved' AND label = 'authentic' AND model_id IS NOT NULL`),
+    n(`SELECT COUNT(*) AS n FROM reference_points WHERE source <> 'ai_suggested'`),
+    n(`SELECT COUNT(*) AS n FROM users WHERE role IN ('appraiser','lead_authenticator') AND active = 1`),
+    n(`SELECT COUNT(*) AS n FROM verify_requests WHERE expert_outcome IS NOT NULL`),
+    n(`SELECT COUNT(*) AS n FROM users`),
+    n(`SELECT COUNT(*) AS n FROM ai_skills WHERE status = 'active'`),
+  ]);
+  const missing = new Set<string>();
+  for (const p of SCHEMA_PROBES) { try { await c.env.DB.prepare(p.sql).first(); } catch { missing.add(p.migration); } }
+  return c.json({
+    flags: { ai: aiConfigured(c.env), gemini: !!c.env.GEMINI_API_KEY?.trim(), whatsapp: whatsappConfigured(c.env), line: lineMessagingConfigured(c.env), facebook: fbConfigured(c.env) },
+    counts: { models, refs, points, experts, answered, staff, skills },
+    schemaMissing: [...missing],
+  });
+});
+
 /** Staff can also answer from the web (e.g. when Telegram is down). Same four outcomes. */
 app.post('/api/verify/:id/answer', need(STAFF), async (c) => {
   const body = await parse(c, z.object({ code: z.enum(['c', 'f', 'm', 'r']), note: z.string().max(2000).optional() }));
