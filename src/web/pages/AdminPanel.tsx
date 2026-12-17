@@ -70,7 +70,7 @@ export default function AdminPanel() {
       </nav>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-5">
         <div className={`min-w-0 space-y-4 ${tab === 'library' ? 'lg:col-span-2' : 'lg:col-span-5 lg:mx-auto lg:w-full lg:max-w-2xl'}`}>
-          {tab === 'today' && <>{admin && <><SchemaWarning /><AiCheck /><PaymentsCard /><UsageCard owner={me.role === 'owner'} /></>}<NotifyCard /><VerifyQueue /><AiTrackCard /></>}
+          {tab === 'today' && <>{admin && <><SchemaWarning /><SetupChecklist /><AiCheck /><PaymentsCard /><UsageCard owner={me.role === 'owner'} /></>}<NotifyCard /><VerifyQueue /><AiTrackCard /></>}
           {tab === 'library' && (
             <>
               <Notice><b>{t('admin.teachTitle')}</b><br />{t('admin.teachBody')}</Notice>
@@ -390,6 +390,44 @@ function UploadForm({ tax, comps, compName, canAddTaxonomy, onTax, onDone }: {
 
 /** Fill in Khmer + English for teaching points that have only one language (batches of 25 until done). */
 /** Shown only when a migration has not been applied to this database (the deploy does not run them). */
+/** "What is ready, what is still empty": one list for the owner with a button to the place that fixes each item. Counts and yes/no only. */
+function SetupChecklist() {
+  const { t } = useI18n();
+  type S = { flags: Record<'ai' | 'gemini' | 'whatsapp' | 'line' | 'facebook', boolean>; counts: Record<'models' | 'refs' | 'points' | 'experts' | 'answered' | 'staff' | 'skills', number>; schemaMissing: string[] };
+  const [s, setS] = useState<S | null>(null);
+  useEffect(() => { api.get<S>('/api/admin/setup').then(setS).catch(() => setS(null)); }, []);
+  if (!s) return null;
+  const rows: { ok: boolean; label: string; hint: string; to?: string }[] = [
+    { ok: s.schemaMissing.length === 0, label: t('su.db'), hint: t('su.dbHint'), to: undefined },
+    { ok: s.flags.ai, label: t('su.ai'), hint: t('su.aiHint') },
+    { ok: s.counts.refs >= 6, label: `${t('su.refs')} (${s.counts.refs})`, hint: t('su.refsHint'), to: '/admin?tab=library' },
+    { ok: s.counts.points >= 5, label: `${t('su.points')} (${s.counts.points})`, hint: t('su.pointsHint'), to: '/admin?tab=library' },
+    { ok: s.counts.skills >= 1, label: `${t('su.skills')} (${s.counts.skills})`, hint: t('su.skillsHint'), to: '/admin?tab=skills' },
+    { ok: s.counts.experts >= 1, label: `${t('su.experts')} (${s.counts.experts})`, hint: t('su.expertsHint'), to: '/admin?tab=settings' },
+    { ok: s.counts.answered >= 1, label: `${t('su.answered')} (${s.counts.answered})`, hint: t('su.answeredHint') },
+    { ok: s.flags.gemini, label: t('su.gemini'), hint: t('su.geminiHint') },
+    { ok: s.flags.whatsapp || s.flags.line, label: t('su.chat'), hint: t('su.chatHint') },
+    { ok: s.flags.facebook, label: t('su.fb'), hint: t('su.fbHint'), to: '/admin?tab=posts' },
+  ];
+  const done = rows.filter((r) => r.ok).length;
+  return (
+    <div className="card space-y-2">
+      <div className="font-semibold">🧭 {t('su.title')} · {done}/{rows.length}</div>
+      <p className="text-xs text-muted">{t('su.help')}</p>
+      {rows.map((r, i) => (
+        <div key={i} className="flex items-start gap-2 rounded-xl border border-line p-2 text-sm">
+          <span aria-hidden>{r.ok ? '✅' : '⬜'}</span>
+          <div className="min-w-0 flex-1">
+            <div className="font-medium">{r.label} <span className="text-xs font-normal">{r.ok ? t('su.ready') : t('su.todo')}</span></div>
+            {!r.ok && <div className="text-xs text-muted">{r.hint}</div>}
+          </div>
+          {!r.ok && r.to && <Link to={r.to} className="btn-ghost !py-1 text-xs whitespace-nowrap">{t('su.go')}</Link>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SchemaWarning() {
   const { t } = useI18n();
   const [missing, setMissing] = useState<string[]>([]);
