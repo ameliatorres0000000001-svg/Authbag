@@ -198,7 +198,8 @@ export default function Paint() {
     api.get<{ recipes: PaintRecipe[] }>('/api/paint/recipes').then((r) => setRecipes(r.recipes)).catch(() => setRecipes([]));
     api.get<{ products: PaintProduct[] }>('/api/paint/products').then((r) => setProducts(r.products)).catch(() => {});
   }, []);
-  useEffect(() => { setMethod(null); setMErr(''); setMember(false); setTicked(new Set()); }, [leather, finish, chosen]);
+  // a new scanned colour (res.hex) must also clear the old recipe, otherwise the previous colour's paints stay on screen
+  useEffect(() => { setMethod(null); setMErr(''); setMember(false); setTicked(new Set()); }, [leather, finish, chosen, res?.hex]);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }, [mode, photo]);
 
   const restart = () => {
