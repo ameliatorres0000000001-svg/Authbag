@@ -54,10 +54,10 @@ export default function Galaxy({ calm = false, scene = 'galaxy' }: { calm?: bool
   const meteorsAll: [string, string, number, number][] = [['8%', '70%', 9, 1.5], ['22%', '95%', 13, 6], ['40%', '60%', 17, 11]];
   // scenes (home only): galaxy = clouds + milky way; aurora = stars + a shooting star over the curtains; marble / silk = the picture plus one light sweep
   const space = !calm || scene === 'galaxy';
-  const starry = space || scene === 'aurora' || scene === 'cosmos' || scene === 'rocket' || scene === 'ufo' || scene === 'neon';
+  const starry = space || scene === 'aurora' || scene === 'cosmos' || scene === 'spiral' || scene === 'andromeda' || scene === 'milkyway' || scene === 'nebula';
   const meteors = lite || !starry ? [] : calm ? meteorsAll.slice(1, 2) : meteorsAll;
   const sparklesAll: [string, string, number, number][] = [['12%', '22px', 26, 0], ['78%', '16px', 22, 4], ['64%', '18px', 30, 14], ['88%', '12px', 24, 2], ['35%', '14px', 28, 9]];
-  const sparkles = lite ? [] : calm ? (scene === 'marble' || scene === 'fireworks' ? sparklesAll.slice(0, 3) : []) : sparklesAll;
+  const sparkles = lite ? [] : calm ? (scene === 'marble' ? sparklesAll.slice(0, 3) : []) : sparklesAll;
   // the star gradients are long strings: build them once, not on every re-render of the page above
   const sky = useMemo(() => layers.map(([n0, size, seed]) => stars(calm || lite ? Math.round(n0 / (lite ? 3 : 2)) : n0, size, seed)), [calm, lite]); // eslint-disable-line react-hooks/exhaustive-deps
   return (

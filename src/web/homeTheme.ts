@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /** The Home screen's moving background. The choice stays on this phone only (localStorage), like a theme. */
-export const SCENES = ['cosmos', 'rocket', 'ufo', 'fireworks', 'angkor', 'neon', 'deepsea', 'galaxy', 'obsidian', 'aurora', 'marble', 'silk'] as const;
+export const SCENES = ['cosmos', 'spiral', 'andromeda', 'milkyway', 'nebula', 'galaxy', 'obsidian', 'aurora', 'marble', 'silk'] as const;
 export type HomeScene = (typeof SCENES)[number];
 export const SCENE_PIC: Record<HomeScene, string> = {
   cosmos: '/galaxy/cosmos.webp', galaxy: '/galaxy/home-bg.webp', obsidian: '/galaxy/obsidian.webp', aurora: '/galaxy/aurora.webp', marble: '/galaxy/marble.webp', silk: '/galaxy/silk.webp',
-  rocket: '/galaxy/rocket.webp', ufo: '/galaxy/ufo.webp', fireworks: '/galaxy/fireworks.webp', angkor: '/galaxy/angkor.webp', neon: '/galaxy/neon.webp', deepsea: '/galaxy/deepsea.webp',
+  spiral: '/galaxy/spiral.webp', andromeda: '/galaxy/andromeda.webp', milkyway: '/galaxy/milkyway.webp', nebula: '/galaxy/nebula.webp',
 };
 const KEY = 'hz_bg';
 
