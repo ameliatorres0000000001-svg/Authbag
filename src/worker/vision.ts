@@ -1518,7 +1518,16 @@ export async function translateText(env: Env, x: { text: string; to: TrLang; fro
 /** A voice recording in Khmer, English, Thai, Malay or Indonesian → what was said and which of the five it was. Gemini only. Not stored. */
 export async function transcribeSpeech(env: Env, audio: { data: ArrayBuffer; mime: string }, hint: TrLang | null): Promise<{ lang: TrLang; text: string }> {
   if (!cleanKey(env.GEMINI_API_KEY)) throw new Error('audio_needs_gemini');
-  const out = await geminiCall(env, env.GEMINI_MODEL?.trim() || DEFAULT_MODEL.gemini, {
+  // Gemini often answers 503 "high demand" for a second or two: one quick retry saves the speaker from talking again
+  const call = async (o: CallOpts) => {
+    try { return await geminiCall(env, env.GEMINI_MODEL?.trim() || DEFAULT_MODEL.gemini, o); }
+    catch (e) {
+      if (!/ai_http_(503|429|500)/.test((e as Error).message)) throw e;
+      await new Promise((r) => setTimeout(r, 1200));
+      return geminiCall(env, env.GEMINI_MODEL?.trim() || DEFAULT_MODEL.gemini, o);
+    }
+  };
+  const out = await call({
     system: 'You are a speech-to-text tool. The speaker uses ONE of: Khmer (km), English (en), Thai (th), Malay (ms), Indonesian (id). ' +
       (hint ? `The speaker said it is ${TR_NAME[hint]}. ` : 'Listen carefully to decide which of the five it is; Malay and Indonesian are different languages, tell them apart by vocabulary. ') +
       'Transcribe exactly what is said, in that language\'s own script, with natural punctuation. Never translate, answer or add anything. ' +

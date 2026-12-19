@@ -42,6 +42,11 @@ export default function TranslatePage() {
   const [gotWords, setGotWords] = useState(false);
   const [native, setNative] = useState(false);
   const [sending, setSending] = useState(false);
+  const [waited, setWaited] = useState(0);            // seconds spent waiting for the server (voice → text, or the translation)
+  const [retryable, setRetryable] = useState(false);  // the last recording is kept so it can be sent again without speaking again
+  const reqId = useRef(0);                              // a newer request (or Cancel) makes older answers be ignored
+  const lastAudio = useRef<Blob | null>(null);
+  const typed = useRef(false);
   const meter = useRef<{ raf: number; ctx: AudioContext | null; timer: ReturnType<typeof setInterval> | null }>({ raf: 0, ctx: null, timer: null });
   const recRef = useRef<MediaRecorder | null>(null);
   const srRef = useRef<SR | null>(null);
@@ -57,14 +62,35 @@ export default function TranslatePage() {
   };
   useEffect(() => () => { try { srRef.current?.stop(); } catch { /* already stopped */ } if (recRef.current?.state === 'recording') recRef.current.stop(); if (stopTimer.current) clearTimeout(stopTimer.current); endMeter(); }, []);
 
+  // how long the server has been working, shown next to the step so a slow answer never looks like a frozen screen
+  useEffect(() => {
+    if (!busy && !sending) { setWaited(0); return; }
+    const id = setInterval(() => setWaited((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [busy, sending]);
+
   const translate = async (src: string, fromLang: L | 'auto' = from, toLang: L = to) => {
     if (!src.trim()) return;
-    setBusy(true); setErr(''); setRes(null); setCopied(false);
+    const my = ++reqId.current;
+    setBusy(true); setErr(''); setRes(null); setCopied(false); setRetryable(false);
     try {
       const r = await api.post<{ from: string; text: string; back: string | null }>('/api/translate', { text: src, to: toLang, from: fromLang === 'auto' ? null : fromLang, check });
+      if (my !== reqId.current) return;
       setRes({ ...r, to: toLang });
-    } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    } catch (e) { if (my === reqId.current) setErr(errText(e)); } finally { if (my === reqId.current) setBusy(false); }
   };
+
+  // like Google Translate: while you type, the translation follows by itself a moment after you stop (voice and the button work as before)
+  useEffect(() => {
+    if (!typed.current || listening || sending) return;
+    if (text.trim().length < 2) return;
+    const id = setTimeout(() => { typed.current = false; void translate(text); }, 900);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, listening, sending]);
+
+  // Cancel: whatever is running stops being waited for and the screen is free again at once
+  const cancel = () => { reqId.current++; setBusy(false); setSending(false); setWaited(0); setErr(''); };
 
   // from a chat message: its text goes into the translator, into Khmer, and the page scrolls up to it
   const fromChat = (src: string, lang: string | null) => {
@@ -94,9 +120,33 @@ export default function TranslatePage() {
   // while it records, the screen shows how loud your voice is, and it stops by itself after 2 seconds of quiet once you have spoken.
   // Thai / Malay / Indonesian / English picked in "From": the phone's own speech recognition (live words, free).
   const startClock = () => { setSecs(0); setVoice(false); setGotWords(false); meter.current.timer = setInterval(() => setSecs((n) => n + 1), 1000); };
+  // recording → text → translation, with a 25 s limit so a busy server can never freeze the screen; the recording stays for "Try again"
+  const sendVoice = async (blob: Blob) => {
+    const my = ++reqId.current;
+    setBusy(true); setSending(true); setErr(''); setRes(null); setRetryable(false);
+    try {
+      const fd = new FormData(); fd.append('audio', blob, 'voice'); if (from !== 'auto') fd.append('from', from);
+      const v = await Promise.race([
+        api.post<{ lang: L; text: string }>('/api/translate/voice', fd),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error('slow')), 25000)),
+      ]);
+      if (my !== reqId.current) return;
+      setHeard(v.lang); setText(v.text.slice(0, 3000)); setSending(false);
+      await translate(v.text, v.lang);
+    } catch (e) {
+      if (my !== reqId.current) return;
+      const code = (e as { body?: { error?: string } }).body?.error;
+      setErr((e as Error).message === 'slow' ? t('tr.slow')
+        : code === 'audio_needs_gemini' ? t(from === 'km' ? 'tr.micKmNeedsGemini' : 'tr.micNeedsGemini')
+        : code === 'audio_unclear' ? t('tr.micUnclear') : errText(e));
+      setRetryable(code !== 'audio_needs_gemini');
+      setBusy(false);
+    } finally { if (my === reqId.current) setSending(false); }
+  };
   const mic = async () => {
     setErr('');
     if (listening) { stopAll(); return; }
+    if (sending || busy) { cancel(); return; }
     const Ctor = speechCtor();
     if (from !== 'auto' && from !== 'km' && Ctor) {
       const sr = new Ctor();
@@ -108,7 +158,7 @@ export default function TranslatePage() {
         setGotWords(true); setText((finalText + interim).slice(0, 3000));
       };
       sr.onerror = (e: any) => { if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') setErr(t('tr.micDenied')); else if (e?.error && e.error !== 'no-speech' && e.error !== 'aborted') { setErr(t('tr.micFallback')); } };
-      sr.onend = () => { setListening(false); srRef.current = null; endMeter(); const out = finalText.trim(); if (out) { setText(out); translate(out); } };
+      sr.onend = () => { setListening(false); srRef.current = null; endMeter(); const out = finalText.trim(); if (out) { setHeard(from as L); setText(out); translate(out); } };
       srRef.current = sr; setNative(true); setListening(true); startClock();
       try { sr.start(); } catch { setListening(false); endMeter(); }
       return;
@@ -124,17 +174,8 @@ export default function TranslatePage() {
       endMeter(); setListening(false);
       const blob = new Blob(chunks, { type: r.mimeType || 'audio/webm' });
       if (blob.size < 1500) { setErr(t('tr.micShort')); return; }
-      setBusy(true); setSending(true);
-      try {
-        const fd = new FormData(); fd.append('audio', blob, 'voice'); if (from !== 'auto') fd.append('from', from);
-        const v = await api.post<{ lang: L; text: string }>('/api/translate/voice', fd);
-        setHeard(v.lang); setText(v.text.slice(0, 3000)); setSending(false);
-        await translate(v.text, v.lang);
-      } catch (e) {
-        const code = (e as { body?: { error?: string } }).body?.error;
-        setErr(code === 'audio_needs_gemini' ? t(from === 'km' ? 'tr.micKmNeedsGemini' : 'tr.micNeedsGemini') : code === 'audio_unclear' ? t('tr.micUnclear') : errText(e));
-        setBusy(false);
-      } finally { setSending(false); }
+      lastAudio.current = blob;
+      await sendVoice(blob);
     };
     recRef.current = r; setNative(false); setListening(true); startClock(); r.start();
     // a live loudness meter from the same microphone, and the automatic stop after the speaker has finished
@@ -161,10 +202,10 @@ export default function TranslatePage() {
   };
 
   const copy = async () => { try { await navigator.clipboard.writeText(res?.text ?? ''); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard not allowed */ } };
-  const clear = () => { stopAll(); setText(''); setRes(null); setErr(''); setHeard(null); };
+  const clear = () => { stopAll(); cancel(); typed.current = false; lastAudio.current = null; setText(''); setRes(null); setErr(''); setHeard(null); };
   const sel = 'min-w-0 flex-1 rounded-full border border-hairline bg-surface-card px-3 py-2.5 text-sm font-medium';
   const srcLang = from !== 'auto' ? from : heard && heard !== ('other' as string) ? heard : null;
-  const shownFrom = from === 'auto' && heard ? `${t('tr.auto')} · ${NAME[heard]}` : null;
+  const shownFrom = heard ? `🎙 ${t('tr.heardLang')}: ${NAME[heard]}${from === 'auto' ? ` (${t('tr.auto')})` : ''}` : null;
 
   return (
     <Page title={t('trn.title')} subtitle={t('tr.sub')}>
@@ -185,12 +226,12 @@ export default function TranslatePage() {
           {shownFrom && <div className="mb-1 text-xs text-muted">{shownFrom}</div>}
           <div className="flex items-start gap-2">
             <textarea className="min-h-[7rem] w-full resize-none border-0 bg-transparent p-1 text-lg outline-none" maxLength={3000} value={text}
-              onChange={(e) => setText(e.target.value)} placeholder={listening ? t(native ? 'tr.wordsHere' : 'tr.speakNow') : t('tr.placeholder')} aria-label={t('tr.from')} />
+              onChange={(e) => { typed.current = true; setText(e.target.value); }} placeholder={listening ? t(native ? 'tr.wordsHere' : 'tr.speakNow') : t('tr.placeholder')} aria-label={t('tr.from')} />
             {text && <button type="button" onClick={clear} className="shrink-0 rounded-full p-2 text-muted" aria-label={t('tr.clear')}>✕</button>}
           </div>
           <div className="mt-2 flex items-center justify-between gap-2">
-            <MicButton listening={listening} disabled={busy && !listening} onClick={mic} label={listening ? t('tr.micStop') : t('tr.mic')} size={60} />
-            {listening || sending ? (
+            <MicButton listening={listening} onClick={mic} label={listening ? t('tr.micStop') : sending || busy ? t('tr.cancel') : t('tr.mic')} size={60} />
+            {listening || sending || busy ? (
               <div className="min-w-0 flex-1" role="status" aria-live="polite">
                 {!native && listening && (
                   <div className="mb-1 flex h-9 items-center justify-center gap-1" aria-hidden>
@@ -198,24 +239,31 @@ export default function TranslatePage() {
                   </div>
                 )}
                 <p className="text-center text-sm font-medium">
-                  {sending ? `⏳ ${t('tr.transcribing')}`
+                  {sending ? `⏳ ${t('tr.step2')} · ${waited}s`
+                    : busy && !listening ? `🌐 ${t('tr.step3')} · ${waited}s`
                     : native ? `🎙 ${t('tr.listening')} ${secs}s`
                     : voice ? `🟢 ${t('tr.heard')} · ${secs}s`
                     : secs >= 3 ? `⚠️ ${t('tr.quiet')}` : `🎙 ${t('tr.speakNow')}`}
                 </p>
                 {listening && native && secs >= 6 && !gotWords && <p className="mt-0.5 text-center text-xs text-review">⚠️ {t('tr.noWords')}</p>}
                 {listening && !native && <p className="mt-0.5 text-center text-[11px] text-muted">{t('tr.autoStop')}</p>}
+                {!listening && (sending || busy) && <div className="mt-1 text-center"><button type="button" className="rounded-full border border-hairline px-3 py-1 text-xs" onClick={cancel}>✕ {t('tr.cancel')}</button>{waited >= 10 && <p className="mt-1 text-[11px] text-review">⚠️ {t('tr.waitLong')}</p>}</div>}
               </div>
             ) : <span className="min-w-0 flex-1 truncate text-center text-xs text-muted">{`${text.length}/3000`}</span>}
           </div>
           {!listening && srcLang && <div className="mt-2"><SpeakButton text={text} lang={srcLang} size="sm" /></div>}
         </div>
 
-        <button type="button" className="btn bg-gold text-charcoal w-full py-3.5 text-base font-semibold" disabled={busy || listening || !text.trim()} onClick={() => translate(text)}>
-          {busy ? '…' : `🌐 ${t('tr.go')}`}
+        <button type="button" className="btn bg-gold text-charcoal w-full py-3.5 text-base font-semibold" disabled={busy || listening || !text.trim()} onClick={() => { typed.current = false; void translate(text); }}>
+          {busy ? `${t('tr.step3')}…` : `🌐 ${t('tr.go')}`}
         </button>
 
-        {err && <p className="text-sm text-counterfeit" role="alert">{err}</p>}
+        {err && (
+          <div className="space-y-2" role="alert">
+            <p className="text-sm text-counterfeit">⚠️ {err}</p>
+            {retryable && lastAudio.current && <button type="button" className="btn-ghost w-full" onClick={() => lastAudio.current && sendVoice(lastAudio.current)}>🔁 {t('tr.retry')}</button>}
+          </div>
+        )}
 
         {res && (
           <div className="space-y-3 rounded-2xl border border-gold/40 bg-gold/10 p-4">
