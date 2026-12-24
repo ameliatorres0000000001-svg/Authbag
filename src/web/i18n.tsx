@@ -1182,6 +1182,7 @@ const D: Record<string, { km: string; en: string }> = {
   'pc.what.concerns': { km: 'AI ឃើញចំណុចខ្លះខុសប្លែកពីរូបគំរូ — មើលចំណុចដែលមានសញ្ញា ! ខាងក្រោម។', en: 'The AI saw points that differ from our references — see the points marked ! below.' },
   'pc.what.more_photos': { km: 'រូបមិនច្បាស់ ឬមិនគ្រប់ — ថតម្ដងទៀតឲ្យច្បាស់ ពន្លឺល្អ ហើយផ្ញើម្ដងទៀត។', en: 'The photos are unclear or missing — take them again, sharp and well lit, and send again.' },
   'pc.what.unclear': { km: 'AI មិនអាចប្រាប់បានច្បាស់ពីរូបទាំងនេះ។', en: 'The AI cannot tell clearly from these photos.' },
+  'pc.missing': { km: 'ត្រូវថតរូបបន្ថែមសម្រាប់', en: 'Add photos of' },
   'pc.v.authentic': { km: 'អនុម័ត៖ ទំនងជា Original ខ្ពស់ ({n}% Authentic)', en: 'Approved: highly likely Original ({n}% Authentic)' },
   'pc.v.counterfeit': { km: 'បដិសេធ៖ ទំនងជាក្លែងក្លាយ (Fake Detected)', en: 'Rejected: likely counterfeit (Fake Detected)' },
   'pc.v.unidentified': { km: 'មិនអាចសន្និដ្ឋានបាន (Retake Clearer Photos)', en: 'Cannot conclude (Retake Clearer Photos)' },
