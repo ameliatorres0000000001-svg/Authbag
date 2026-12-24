@@ -454,7 +454,7 @@ function PrecheckCard({ id, pc, onChange, photos, brand, model }: { id: string; 
         <>
           {/* the result as a standard report sheet that can be saved as a PNG: the customer's own bag only, never a reference photo */}
           {res.verdict ? <AiReportCard requestId={id} brand={brand} model={model} analysedAt={pc.at} photoId={(photos.find((x) => x.step === 'model') ?? photos[0])?.id ?? null}
-            verdict={res.verdict.verdict} score={res.verdict.score} reason={res.verdict.reason}
+            verdict={res.verdict.verdict} score={res.verdict.score} reason={res.verdict.reason} missing={res.verdict.missing}
             summary={km ? res.summary_km || res.summary_en : res.summary_en}
             parts={res.verdict.steps.map((x) => ({ step: x.step, score: x.score, weight: x.weight, note: partNote(res.findings, x.step, km) }))} /> : (
             <div className={`flex items-center gap-3 rounded-2xl p-4 ${PRECHECK_TONE[res.level] ?? PRECHECK_TONE.unclear}`}>

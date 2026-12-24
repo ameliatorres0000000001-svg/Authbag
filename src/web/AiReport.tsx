@@ -5,7 +5,7 @@ import { REPORT_TONE, renderReportPng, type ReportVerdict } from './reportPng.ts
 export interface ReportPart { step: string; score: number | null; weight: number; note: string }
 export interface AiReportProps {
   requestId: string; brand: string; model: string | null; analysedAt: string | null; photoId: string | null;
-  verdict: ReportVerdict; score: number | null; reason: string; summary: string; parts: ReportPart[];
+  verdict: ReportVerdict; score: number | null; reason: string; missing?: string[]; summary: string; parts: ReportPart[];
 }
 
 const GOLD = '#b8922e';
@@ -50,7 +50,9 @@ export default function AiReportCard(p: AiReportProps) {
   const date = toDate(p.analysedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const item = [p.brand, p.model].filter(Boolean).join(' · ');
   const label = t(`pc.v.${p.verdict}`).replace('{n}', String(p.score ?? '–'));
-  const why = p.verdict === 'unidentified' ? t(p.reason === 'mixed' ? 'pc.why.mixed' : 'pc.why.retake') : '';
+  const why = p.verdict === 'unidentified'
+    ? `${t(p.reason === 'mixed' ? 'pc.why.mixed' : 'pc.why.retake')}${p.missing?.length ? ` ${t('pc.missing')}: ${p.missing.map((m) => t(`pc.part.${m}`)).join(', ')}។` : ''}`
+    : '';
   const photoSrc = p.photoId ? `/api/verify/photos/${p.photoId}/image` : null;
   const canShare = typeof navigator !== 'undefined' && !!navigator.share && !!navigator.canShare;
 

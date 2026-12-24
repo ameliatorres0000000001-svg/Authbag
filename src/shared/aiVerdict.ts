@@ -17,7 +17,7 @@ export const COUNTERFEIT_MAX_SCORE = 60;
 export const COUNTERFEIT_MIN_CONF = 0.6;
 
 export interface StepScore { step: string; score: number | null; status: ScoreStatus; weight: number }
-export interface VerdictResult { verdict: AiVerdict; score: number | null; reason: 'retake' | 'difference' | 'all_clear' | 'mixed'; steps: StepScore[] }
+export interface VerdictResult { verdict: AiVerdict; score: number | null; reason: 'retake' | 'difference' | 'all_clear' | 'mixed'; steps: StepScore[]; /** key checkpoints with no usable score: the photos the customer should add */ missing: string[] }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : null);
 
@@ -46,12 +46,13 @@ export function weightedScore(steps: StepScore[]): number | null {
 export function computeVerdict(findings: ScoredFinding[], photos: PhotoQ[] = []): VerdictResult {
   const steps = stepScores(findings);
   const score = weightedScore(steps);
+  const missing = KEY_STEPS.filter((k) => { const s = steps.find((x) => x.step === k); return !s || s.score === null; });
   const differs = findings.some((f) => (STEP_WEIGHTS[f.step] ?? 0) > 0 && f.status === 'differs'
     && (num(f.score) ?? 0) <= COUNTERFEIT_MAX_SCORE && (Number(f.confidence) || 0) >= COUNTERFEIT_MIN_CONF);
-  if (differs) return { verdict: 'counterfeit', score, reason: 'difference', steps };
-  const keyMissing = KEY_STEPS.some((k) => { const s = steps.find((x) => x.step === k); return !s || s.score === null; });
-  if (keyMissing || photos.some((p) => p.quality === 'unclear') || score === null) return { verdict: 'unidentified', score, reason: 'retake', steps };
+  if (differs) return { verdict: 'counterfeit', score, reason: 'difference', steps, missing };
+  const keyMissing = missing.length > 0;
+  if (keyMissing || photos.some((p) => p.quality === 'unclear') || score === null) return { verdict: 'unidentified', score, reason: 'retake', steps, missing };
   const anyDiff = steps.some((s) => s.status === 'differs');
-  if (!anyDiff && score >= AUTHENTIC_MIN) return { verdict: 'authentic', score, reason: 'all_clear', steps };
-  return { verdict: 'unidentified', score, reason: 'mixed', steps };
+  if (!anyDiff && score >= AUTHENTIC_MIN) return { verdict: 'authentic', score, reason: 'all_clear', steps, missing };
+  return { verdict: 'unidentified', score, reason: 'mixed', steps, missing };
 }
