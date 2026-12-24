@@ -462,12 +462,28 @@ function PrecheckCard({ id, pc, onChange, photos, brand, model }: { id: string; 
               <div className="min-w-0 text-lg font-semibold leading-tight">{t(`pc.lvl.${res.level}`)}</div>
             </div>
           )}
+          {/* one-glance summary: one colour bar per checkpoint (word + number, never colour alone), and a button to add photos */}
+          {res.verdict && (
+            <div className="space-y-2 rounded-2xl border border-hairline p-3">
+              <h3 className="text-sm font-semibold">{t('pc.barsTitle')}</h3>
+              {res.verdict.steps.map((x) => {
+                const sc = x.score;
+                const [tone, word] = sc === null ? ['bg-hairline', t('pc.bar.none')] : sc >= 90 ? ['bg-verified', t('pc.bar.good')] : sc > 60 ? ['bg-gold', t('pc.bar.mid')] : ['bg-counterfeit', t('pc.bar.low')];
+                return (
+                  <div key={x.step} className="text-xs">
+                    <div className="mb-0.5 flex justify-between"><span className="font-semibold">{t(`pc.part.${x.step}`)}</span><span className="text-muted">{sc === null ? '' : `${sc} · `}{word}</span></div>
+                    <div className="h-2 overflow-hidden rounded-full bg-surface-low"><div className={`h-full rounded-full ${tone}`} style={{ width: `${sc ?? 0}%` }} /></div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           {pc.refs === 0 && <Notice tone="warn">{t('pc.noRefs')}</Notice>}
 
           {/* how clear each photo was: retake the ones that were not */}
           {!!res.photos?.length && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold">{t('pc.photosTitle')}</h3>
+            <details className="space-y-2" open={res.photos.some((p) => p.quality === 'unclear')}>
+              <summary className="cursor-pointer text-sm font-semibold">{t('pc.photosTitle')}</summary>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {res.photos.map((p) => {
                   const [icon, tone] = QUALITY[p.quality] ?? QUALITY.unclear;
@@ -486,12 +502,12 @@ function PrecheckCard({ id, pc, onChange, photos, brand, model }: { id: string; 
                 })}
               </div>
               {res.photos.some((p) => p.quality === 'unclear') && <Notice tone="warn">{t('pc.retake')}</Notice>}
-            </div>
+            </details>
           )}
 
           {/* point by point */}
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold">{t('pc.pointsTitle')}</h3>
+          <details className="space-y-2">
+            <summary className="cursor-pointer text-sm font-semibold">{t('pc.pointsTitle')}</summary>
             <ol className="space-y-2">
               {res.findings.map((f, i) => {
                 const [icon, tone] = STATUS_ICON[f.status] ?? STATUS_ICON.unclear;
@@ -510,7 +526,7 @@ function PrecheckCard({ id, pc, onChange, photos, brand, model }: { id: string; 
                 );
               })}
             </ol>
-          </div>
+          </details>
         </>
       )}
       {err && <Notice tone="bad">{err}</Notice>}
