@@ -60,6 +60,8 @@ export default function Verify() {
 
   const lc = locale === 'km' ? 'km' : 'en';
   const step = STEPS[idx] as Step | undefined;
+  // AI check (no expert review): the verdict needs the hardware photo too, so it is required then
+  const REQ: Step[] = meta?.expertReview === false ? [...REQUIRED, 'hardware'] : REQUIRED;
   const brand = tax?.brands.find((b) => b.id === brandId);
   const trialLeft = meta ? Math.max(0, meta.trial.limit - meta.trial.used) : 0;
   const blocked = !!meta && !meta.trial.unlimited && trialLeft === 0;
@@ -150,7 +152,20 @@ export default function Verify() {
           </div>
         )))}
       </div>
-      {REQUIRED.some((s) => !shots[s]?.length) && <Notice tone="warn">{t('vr.needRequired')}</Notice>}
+      <div className="space-y-1.5 rounded-2xl border border-hairline bg-surface-card p-3">
+        <div className="text-sm font-semibold">{t('vr.checklist')}</div>
+        {REQ.map((s) => {
+          const ok = !!shots[s]?.length;
+          return (
+            <button key={s} type="button" onClick={() => setIdx(STEPS.indexOf(s))} className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm hover:bg-surface-low">
+              <span className={ok ? 'text-verified' : 'text-counterfeit'} aria-hidden>{ok ? '✓' : '✗'}</span>
+              <span className="flex-1">{t(`vr.step.${s}`)}</span>
+              <span className={`text-xs ${ok ? 'text-verified' : 'text-counterfeit'}`}>{ok ? t('vr.done') : t('vr.takeNow')}</span>
+            </button>
+          );
+        })}
+      </div>
+      {REQ.some((s) => !shots[s]?.length) && <Notice tone="warn">{t('vr.needRequired')}</Notice>}
 
       <label className="flex items-start gap-3 rounded-2xl border border-hairline bg-surface-card p-4">
         <input type="checkbox" className="mt-1" checked={entrupy} onChange={(e) => setEntrupy(e.target.checked)} />
@@ -162,14 +177,14 @@ export default function Verify() {
 
       <div className="rounded-2xl bg-surface-low p-3 text-xs text-muted">{meta?.expertReview === false ? <>🤖 {t('pc.sla')}<br />{t('pc.disclaimer')}</> : <>⏱ {t('vr.sla')}<br />{t('vr.disclaimer')}</>}</div>
       {err && <Notice tone="bad">{err}</Notice>}
-      <button type="button" className="btn-primary w-full !py-3" disabled={busy || REQUIRED.some((s) => !shots[s]?.length)} onClick={submit}>
+      <button type="button" className="btn-primary w-full !py-3" disabled={busy || REQ.some((s) => !shots[s]?.length)} onClick={submit}>
         {busy ? '…' : `${t(meta?.expertReview === false ? 'pc.send' : 'vr.send')} →`}
       </button>
     </div>
   );
 
   // ── one guided photo step
-  const optional = !REQUIRED.includes(step);
+  const optional = !REQ.includes(step);
   const ex = meta?.examples[step === 'extra' ? 'model' : step];
   return (
     <div className="mx-auto max-w-xl space-y-3 px-4 pb-10 pt-4">
