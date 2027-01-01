@@ -71,3 +71,11 @@ test('quick colour checks: a sharp, even patch passes; a blurry photo does not',
   assert.deepEqual(checkQuick({ sample, blur: 5, minSide: 900, r: 12 }), ['blurry']);
   assert.ok(quickLab({ sample, blur: 80, minSide: 900, r: 12 })[1] > 20, 'red has a positive a*');
 });
+
+import { photoIssues } from '../src/shared/autocapture.ts';
+test('photoIssues: a good photo has none', () => { assert.deepEqual(photoIssues({ sharpness: 200, brightness: 120, glare: 0.01 }), []); });
+test('photoIssues: dark, blurry and glare are named', () => {
+  assert.deepEqual(photoIssues({ sharpness: 10, brightness: 30, glare: 0 }), ['too_dark', 'blurry']);
+  assert.deepEqual(photoIssues({ sharpness: 200, brightness: 150, glare: 0.2 }), ['glare']);
+  assert.deepEqual(photoIssues({ sharpness: 200, brightness: 230, glare: 0.5 }), ['too_bright']);
+});
