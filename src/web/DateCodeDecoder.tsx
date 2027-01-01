@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { api } from './api.ts';
+import { api, ApiError } from './api.ts';
 import { useI18n } from './i18n.tsx';
 import { Badge, Notice } from './ui.tsx';
 import { DateCodeGuide } from './DateCodeAppearance.tsx';
@@ -23,6 +23,20 @@ export default function DateCodeDecoder({ brandId: fixedBrand, bare }: { brandId
   const [taxBrands, setTaxBrands] = useState<{ id: string; name: string }[] | null>(null);
   const [pick, setPick] = useState('');
   const [code, setCode] = useState('');
+  // read the characters from a photo (OCR only): they fill the box, the tables below decode them
+  const [reading, setReading] = useState(false);
+  const [readMsg, setReadMsg] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+  const readPhoto = async (f: File) => {
+    setReading(true); setReadMsg(null);
+    try {
+      const fd = new FormData(); fd.append('file', f);
+      const r = await api.post<{ code: string | null; confidence: number; note: string }>('/api/verify/read-code', fd);
+      if (r.code) { setCode(r.code); setReadMsg({ tone: r.confidence >= 0.8 ? 'ok' : 'warn', text: r.confidence >= 0.8 ? t('dc.readOk') : t('dc.readCheck') }); }
+      else setReadMsg({ tone: 'warn', text: t('dc.readNone') });
+    } catch (e) {
+      setReadMsg({ tone: 'warn', text: e instanceof ApiError && e.body?.error === 'ai_not_configured' ? t('ck.aiOff') : t('dc.readFail') });
+    } finally { setReading(false); }
+  };
 
   useEffect(() => { api.get('/api/taxonomy').then((tax) => setTaxBrands(tax.brands)).catch(() => setTaxBrands([])); }, []);
   const brands = useMemo(() => (taxBrands ?? []).filter((b) => tables?.formats.some((f) => f.brandId === b.id) || tables?.lookups.some((l) => l.brand_id === b.id)), [taxBrands, tables]);
@@ -55,6 +69,12 @@ export default function DateCodeDecoder({ brandId: fixedBrand, bare }: { brandId
         <>
           <input className="input font-mono text-lg uppercase tracking-widest" value={code} maxLength={20} placeholder={example ? `${t('dc.eg')} ${example}` : t('dc.placeholder')}
             onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" spellCheck={false} />
+          <label className={`btn-ghost mt-2 flex cursor-pointer items-center justify-center gap-2 !py-2 text-sm ${reading ? 'opacity-60' : ''}`}>
+            📷 {reading ? t('dc.reading') : t('dc.readBtn')}
+            <input type="file" accept="image/*" capture="environment" className="hidden" disabled={reading}
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) readPhoto(f); }} />
+          </label>
+          {readMsg && <p className={`mt-1 text-xs ${readMsg.tone === 'ok' ? 'text-verified' : 'text-review'}`} aria-live="polite">{readMsg.tone === 'ok' ? '✓' : '⚠'} {readMsg.text}</p>}
           {result && result.length === 0 && windows.length === 0 && <p className="mt-3 text-sm text-muted">{t('dc.noMatch')}</p>}
           {windows.length > 0 && (
             <div className="mt-4 space-y-2">

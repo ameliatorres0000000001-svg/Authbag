@@ -1359,6 +1359,7 @@ const TUBE_KINDS = ['leather_paint', 'edge_paint', 'dye', 'finisher', 'preparer'
  * what the colour is good for, what to mix it with (shop paints first; directions only, no ratios), and one tip
  * for using it on the chosen leather. Unreadable label → nulls, low confidence.
  */
+import { parseCodeRead, type CodeRead } from '../shared/codeRead.ts';
 export async function readPaintTube(env: Env, image: VisionImage, x: { lang: OutLang; surface: string | null; products: string[]; skills: string }): Promise<PaintTube> {
   const text = await callVision(env,
     'You read paint tubes and bottles for a bag-repainting workshop. From the photo, copy the label EXACTLY as printed: brand (e.g. "ST Professional Acrylic", "Sakura Acrylic Color", "Angelus"), the colour code (e.g. "#107", "100-1"), the colour name (e.g. "Sap Green (Transparent)", "Unbleached Titanium"), and the volume in ml. ' +
@@ -1384,6 +1385,17 @@ export async function readPaintTube(env: Env, image: VisionImage, x: { lang: Out
   };
 }
 
+
+/** OCR only: copy the date code / serial characters printed in the photo. No meaning, no verdict (decoding is done by the tables). */
+export async function readCodeFromPhoto(env: Env, image: VisionImage): Promise<CodeRead> {
+  const text = await callVision(env,
+    'You are an OCR reader for small printed or stamped codes on bags (date codes, serial numbers, heat-stamped or embossed letters and digits). ' +
+    'Copy ONLY the characters of the main code exactly as they appear, in order, without spaces. Do not guess: if a character is unreadable, stop and lower "confidence"; if no code is visible, use null. ' +
+    'Do NOT say what the code means, where or when the bag was made, or whether the bag is genuine or fake. ' +
+    'Reply with JSON only: {"code":"…"|null,"confidence":0..1,"note":"one short line in English about legibility, e.g. last character unclear"}.',
+    [image], 'Read the code in this photo.', 600, 'low');
+  return parseCodeRead(parseObj(text));
+}
 
 /** Admin check: one tiny Claude web search (1 search) — used by the TikTok customer finder, market and paint research. */
 export async function testWebSearch(env: Env): Promise<{ ok: boolean; ms: number; error?: string }> {

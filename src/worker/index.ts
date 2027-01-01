@@ -8,7 +8,7 @@ import {
 } from './lib.ts';
 import { resolveTemplates, runEvaluation } from './evaluate.ts';
 import { secretPresent, testProvider, type ProviderConfig } from './providers.ts';
-import { assessVerification, reviewModel, providerChain, testAi, testWebSearch, anthropicKeyKind, bedrockRegion, gatewayUrl, OUT_LANGS, type OutLang, translatePoints, writeModelGuide, suggestModelForPhoto, aiConfigured, aiModel, aiProvider, analyzeDateCodeAppearance, findPhotoRegions, identifyStyleCode, explainDifferences, suggestFocusRegions, suggestObservations, suggestTeachingPoints, chatAssistant, type ShopPaint, draftCareLesson, draftSkill, findTiktokSellers, draftOutreach, translateInbound, transcribeStaffKhmer, translateText, transcribeSpeech, TR_LANGS, type TrLang, translateOutbound, transcribeInbound, toChatLang, CHAT_LANGS, type ChatLang, paintMethod, repairAdvice, identifyLeather, workspaceAnswer, readPaintTube, researchPaintProduct, identifyBag, researchMarket, guidePoints, analyzeStructure, mentorAnswer, draftFacebookPost } from './vision.ts';
+import { assessVerification, reviewModel, providerChain, testAi, testWebSearch, anthropicKeyKind, bedrockRegion, gatewayUrl, OUT_LANGS, type OutLang, translatePoints, writeModelGuide, suggestModelForPhoto, aiConfigured, aiModel, aiProvider, analyzeDateCodeAppearance, findPhotoRegions, identifyStyleCode, explainDifferences, suggestFocusRegions, suggestObservations, suggestTeachingPoints, chatAssistant, type ShopPaint, draftCareLesson, draftSkill, findTiktokSellers, draftOutreach, translateInbound, transcribeStaffKhmer, translateText, transcribeSpeech, TR_LANGS, type TrLang, translateOutbound, transcribeInbound, toChatLang, CHAT_LANGS, type ChatLang, paintMethod, repairAdvice, identifyLeather, workspaceAnswer, readPaintTube, researchPaintProduct, identifyBag, researchMarket, guidePoints, analyzeStructure, mentorAnswer, draftFacebookPost, readCodeFromPhoto } from './vision.ts';
 import { fbCheck, fbConfigured, fbPublish } from './facebook.ts';
 import { checkCaption, scheduleCheck } from '../shared/fbPost.ts';
 import { coverageOf, KEY_COMPONENTS } from '../shared/modelCoverage.ts';
@@ -3593,6 +3593,31 @@ async function shotReferences(env: AppEnv['Bindings'], modelId: string) {
     WHERE m.id = ? AND a.status = 'approved' AND a.label = 'authentic'`).bind(modelId).first<{ id: string; teaching_title: string | null }>();
   return { byPart, whole: cover ? [{ id: cover.id, title: cover.teaching_title }, ...loose.filter((l) => l.id !== cover.id)] : loose };
 }
+
+app.post('/api/verify/read-code', async (c) => {
+  const me = c.get('user');
+  if (!me.id) return c.json({ error: 'unauthenticated' }, 401);
+  const gate = await memberGate(c); if (gate) return gate;
+  if (!aiConfigured(c.env)) return c.json({ error: 'ai_not_configured' }, 501);
+  const file = (await c.req.formData()).get('file');
+  if (!(file instanceof File)) return c.json({ error: 'invalid_input' }, 400);
+  if (file.size > MAX_IMAGE_BYTES) return c.json({ error: 'too_large' }, 413);
+  const buf = await file.arrayBuffer();
+  const mime = sniffImage(new Uint8Array(buf));
+  if (!mime) return c.json({ error: 'not_an_image' }, 415);
+  const day = `readcode:${chatDay()}`;
+  const counted = await c.env.DB.prepare(`INSERT INTO ai_chat_usage (user_id, day, n) VALUES (?, ?, 1)
+    ON CONFLICT (user_id, day) DO UPDATE SET n = n + 1 WHERE n < 30`).bind(me.id, day).run();
+  if (!counted.meta.changes) return c.json({ error: 'too_many' }, 429);
+  try {
+    // OCR only: the characters are copied; what they mean is decided by the date-code tables, never by the AI
+    return c.json(await asFeature('read_code', () => readCodeFromPhoto(c.env, { data: buf, mime })));
+  } catch (e) {
+    await c.env.DB.prepare('UPDATE ai_chat_usage SET n = MAX(n - 1, 0) WHERE user_id = ? AND day = ?').bind(me.id, day).run();
+    console.error('read-code failed:', (e as Error).message);
+    return c.json({ error: 'ai_failed' }, 502);
+  }
+});
 
 app.post('/api/verify/identify', async (c) => {
   const me = c.get('user');
