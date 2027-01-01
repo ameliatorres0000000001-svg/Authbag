@@ -70,7 +70,7 @@ export default function AdminPanel() {
       </nav>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-5">
         <div className={`min-w-0 space-y-4 ${tab === 'library' ? 'lg:col-span-2' : 'lg:col-span-5 lg:mx-auto lg:w-full lg:max-w-2xl'}`}>
-          {tab === 'today' && <>{admin && <><SchemaWarning /><SetupChecklist /><AiCheck /><PaymentsCard /><UsageCard owner={me.role === 'owner'} /></>}<NotifyCard /><VerifyQueue /><AiTrackCard /></>}
+          {tab === 'today' && <><TodayTodo />{admin && <><SchemaWarning /><SetupChecklist /><AiCheck /><PaymentsCard /><UsageCard owner={me.role === 'owner'} /></>}<NotifyCard /><VerifyQueue /><AiTrackCard /></>}
           {tab === 'library' && (
             <>
               <Notice><b>{t('admin.teachTitle')}</b><br />{t('admin.teachBody')}</Notice>
@@ -389,6 +389,34 @@ function UploadForm({ tax, comps, compName, canAddTaxonomy, onTax, onDone }: {
 }
 
 /** Fill in Khmer + English for teaching points that have only one language (batches of 25 until done). */
+/** The top things waiting for a person today (real counts, most urgent first). Empty → "nothing waiting". */
+function TodayTodo() {
+  const { t } = useI18n();
+  type T = { verify: number; morePhotos: number; chats: number; fbDraft: number; fbFailed: number };
+  const [d, setD] = useState<T | null>(null);
+  useEffect(() => { api.get<T>('/api/admin/todo').then(setD).catch(() => setD(null)); }, []);
+  if (!d) return null;
+  const items = [
+    { n: d.chats, icon: '💬', label: t('td.chats'), to: '/translate' },
+    { n: d.verify, icon: '🔎', label: t('td.verify'), to: '/admin?tab=today' },
+    { n: d.fbFailed, icon: '⚠️', label: t('td.fbFailed'), to: '/admin?tab=posts' },
+    { n: d.morePhotos, icon: '📷', label: t('td.more'), to: '/admin?tab=today' },
+    { n: d.fbDraft, icon: '📣', label: t('td.fbDraft'), to: '/admin?tab=posts' },
+  ].filter((x) => x.n > 0).slice(0, 3);
+  return (
+    <div className="card space-y-2">
+      <div className="font-semibold">📌 {t('td.title')}</div>
+      {items.length === 0 ? <p className="text-sm text-muted">{t('td.none')}</p> : items.map((x) => (
+        <Link key={x.label} to={x.to} className="flex items-center gap-3 rounded-xl border border-line p-3 text-sm hover:border-gold">
+          <span aria-hidden className="text-xl">{x.icon}</span>
+          <span className="min-w-0 flex-1 font-medium">{x.label}</span>
+          <span className="rounded-full bg-gold px-2.5 py-0.5 text-xs font-bold text-charcoal">{x.n}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 /** Shown only when a migration has not been applied to this database (the deploy does not run them). */
 /** "What is ready, what is still empty": one list for the owner with a button to the place that fixes each item. Counts and yes/no only. */
 function SetupChecklist() {
