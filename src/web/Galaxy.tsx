@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { SCENE_PIC, type HomeScene } from './homeTheme.ts';
+import { type HomeScene } from './homeTheme.ts';
+import LogoSnow from './LogoSnow.tsx';
 
 /** Weak phones (few cores / little memory / data saver) get a lighter sky: fewer stars, still clouds, no sparkles or blur. */
 const detectLite = (): boolean => {
@@ -54,14 +55,14 @@ export default function Galaxy({ calm = false, scene = 'cosmos' }: { calm?: bool
   const meteorsAll: [string, string, number, number][] = [['8%', '70%', 9, 1.5], ['22%', '95%', 13, 6], ['40%', '60%', 17, 11]];
   // scenes (home only): galaxy = clouds + milky way; aurora = stars + a shooting star over the curtains; marble / silk = the picture plus one light sweep
   const space = !calm;
-  const starry = space || scene === 'cosmos';
+  const starry = space;
   const meteors = lite || !starry ? [] : calm ? meteorsAll.slice(1, 2) : meteorsAll;
   const sparklesAll: [string, string, number, number][] = [['12%', '22px', 26, 0], ['78%', '16px', 22, 4], ['64%', '18px', 30, 14], ['88%', '12px', 24, 2], ['35%', '14px', 28, 9]];
   const sparkles = lite ? [] : calm ? [] : sparklesAll;
   // the star gradients are long strings: build them once, not on every re-render of the page above
   const sky = useMemo(() => layers.map(([n0, size, seed]) => stars(calm || lite ? Math.round(n0 / (lite ? 3 : 2)) : n0, size, seed)), [calm, lite]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={root} aria-hidden className={`pointer-events-none fixed inset-0 overflow-hidden ${calm ? 'galaxy-calm' : ''}`} style={{ contain: 'strict', background: 'radial-gradient(130% 90% at 50% 0%, #0c1330 0%, #060b16 45%, #000 100%)' }}>
+    <div ref={root} aria-hidden className={`pointer-events-none fixed inset-0 overflow-hidden ${calm ? 'galaxy-calm' : ''}`} style={{ contain: 'strict', background: calm ? '#000' : 'radial-gradient(130% 90% at 50% 0%, #0c1330 0%, #060b16 45%, #000 100%)' }}>
       <style>{`
         @keyframes hz-pan { from { transform: scale(1) translate(0,0) } to { transform: scale(1.14) translate(-2.5%,-3.5%) } }
         @keyframes hz-glow { from { opacity: .55; transform: scale(.95) } to { opacity: 1; transform: scale(1.05) } }
@@ -80,7 +81,7 @@ export default function Galaxy({ calm = false, scene = 'cosmos' }: { calm?: bool
         @media (prefers-reduced-motion: reduce) { .hz-anim, .hz-rise-in { animation: none !important } }
       `}</style>
       {/* home: a real picture of the Milky Way (85 KB) drifting very slowly; the clouds, stars and meteors below stay live on top of it */}
-      {calm && <div key={scene} className="hz-anim absolute" style={{ inset: '-6%', backgroundImage: `url(${SCENE_PIC[scene]})`, backgroundSize: 'cover', backgroundPosition: 'center', willChange: lite ? undefined : 'transform', animation: lite ? 'none' : 'hz-pan 90s ease-in-out infinite alternate' }} />}
+      {calm && <LogoSnow lite={lite} />}
       {space && (calm ? clouds.slice(0, 2) : clouds).map(([c, size, left, top, anim], i) => (
         <div key={i} className="hz-anim absolute rounded-full" style={{ width: size, height: size, left, top, background: `radial-gradient(circle, ${c}, transparent 70%)`, willChange: lite ? undefined : 'transform, opacity', animation: lite ? 'none' : anim }} />
       ))}
@@ -98,7 +99,7 @@ export default function Galaxy({ calm = false, scene = 'cosmos' }: { calm?: bool
       {sparkles.map(([left, size, dur, delay], i) => (
         <span key={i} className="hz-anim absolute bottom-[-40px]" style={{ left, fontSize: size, color: '#f2ca50', textShadow: '0 0 12px rgba(242,202,80,0.6)', animation: `hz-rise ${dur}s linear ${delay}s infinite`, opacity: 0 }}>✦</span>
       ))}
-      {calm && <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.10), rgba(0,0,0,0.18) 55%, rgba(0,0,0,0.5))' }} />}
+      {calm && <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,0) 55%, rgba(0,0,0,0))' }} />}
     </div>
   );
 }
