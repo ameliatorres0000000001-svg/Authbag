@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /** The Home screen's moving background. The choice stays on this phone only (localStorage), like a theme. */
-export const SCENES = ['cosmos', 'rocket', 'ufo', 'fireworks', 'angkor', 'neon', 'deepsea', 'galaxy', 'obsidian', 'aurora', 'marble', 'silk'] as const;
+export const SCENES = ['cosmos'] as const;
 export type HomeScene = (typeof SCENES)[number];
-export const SCENE_PIC: Record<HomeScene, string> = {
-  cosmos: '/galaxy/cosmos.webp', galaxy: '/galaxy/home-bg.webp', obsidian: '/galaxy/obsidian.webp', aurora: '/galaxy/aurora.webp', marble: '/galaxy/marble.webp', silk: '/galaxy/silk.webp',
-  rocket: '/galaxy/rocket.webp', ufo: '/galaxy/ufo.webp', fireworks: '/galaxy/fireworks.webp', angkor: '/galaxy/angkor.webp', neon: '/galaxy/neon.webp', deepsea: '/galaxy/deepsea.webp',
-};
+/** One theme only (owner request, 2027-01-02): the black-and-white "Night sky" picture. */
+export const SCENE_PIC: Record<HomeScene, string> = { cosmos: '/galaxy/cosmos.webp' };
 const KEY = 'hz_bg';
 
-const read = (): HomeScene => {
-  try { const v = localStorage.getItem(KEY); return (SCENES as readonly string[]).includes(v ?? '') ? (v as HomeScene) : 'cosmos'; } catch { return 'cosmos'; }
-};
+const read = (): HomeScene => 'cosmos'; // older choices kept in `hz_bg` are ignored: there is one theme now
 
 /** The picture behind every screen follows the scene chosen on Home (CSS variable read by body in index.css). */
 export function applyScenePic(sc: HomeScene) {

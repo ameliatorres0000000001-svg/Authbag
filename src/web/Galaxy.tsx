@@ -18,7 +18,7 @@ const detectLite = (): boolean => {
  * Battery: the animation pauses while the tab is hidden, clouds are plain gradients (no blur filter), layers are GPU
  * transforms, and weak phones get the lighter sky above (also sets <html data-fx="lite"> so cards drop their glass blur).
  */
-export default function Galaxy({ calm = false, scene = 'galaxy' }: { calm?: boolean; scene?: HomeScene }) {
+export default function Galaxy({ calm = false, scene = 'cosmos' }: { calm?: boolean; scene?: HomeScene }) {
   const root = useRef<HTMLDivElement>(null);
   const lite = useMemo(detectLite, []);
   useEffect(() => {
@@ -53,11 +53,11 @@ export default function Galaxy({ calm = false, scene = 'galaxy' }: { calm?: bool
   // shooting stars: top, left, cycle seconds, delay seconds
   const meteorsAll: [string, string, number, number][] = [['8%', '70%', 9, 1.5], ['22%', '95%', 13, 6], ['40%', '60%', 17, 11]];
   // scenes (home only): galaxy = clouds + milky way; aurora = stars + a shooting star over the curtains; marble / silk = the picture plus one light sweep
-  const space = !calm || scene === 'galaxy';
-  const starry = space || scene === 'aurora' || scene === 'cosmos' || scene === 'rocket' || scene === 'ufo' || scene === 'neon';
+  const space = !calm;
+  const starry = space || scene === 'cosmos';
   const meteors = lite || !starry ? [] : calm ? meteorsAll.slice(1, 2) : meteorsAll;
   const sparklesAll: [string, string, number, number][] = [['12%', '22px', 26, 0], ['78%', '16px', 22, 4], ['64%', '18px', 30, 14], ['88%', '12px', 24, 2], ['35%', '14px', 28, 9]];
-  const sparkles = lite ? [] : calm ? (scene === 'marble' || scene === 'fireworks' ? sparklesAll.slice(0, 3) : []) : sparklesAll;
+  const sparkles = lite ? [] : calm ? [] : sparklesAll;
   // the star gradients are long strings: build them once, not on every re-render of the page above
   const sky = useMemo(() => layers.map(([n0, size, seed]) => stars(calm || lite ? Math.round(n0 / (lite ? 3 : 2)) : n0, size, seed)), [calm, lite]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -80,7 +80,7 @@ export default function Galaxy({ calm = false, scene = 'galaxy' }: { calm?: bool
         @media (prefers-reduced-motion: reduce) { .hz-anim, .hz-rise-in { animation: none !important } }
       `}</style>
       {/* home: a real picture of the Milky Way (85 KB) drifting very slowly; the clouds, stars and meteors below stay live on top of it */}
-      {calm && <div key={scene} className="hz-anim absolute" style={{ inset: '-6%', backgroundImage: `url(${SCENE_PIC[scene]})`, backgroundSize: 'cover', backgroundPosition: 'center', willChange: lite ? undefined : 'transform', animation: lite || scene === 'obsidian' ? 'none' : 'hz-pan 90s ease-in-out infinite alternate' }} />}
+      {calm && <div key={scene} className="hz-anim absolute" style={{ inset: '-6%', backgroundImage: `url(${SCENE_PIC[scene]})`, backgroundSize: 'cover', backgroundPosition: 'center', willChange: lite ? undefined : 'transform', animation: lite ? 'none' : 'hz-pan 90s ease-in-out infinite alternate' }} />}
       {space && (calm ? clouds.slice(0, 2) : clouds).map(([c, size, left, top, anim], i) => (
         <div key={i} className="hz-anim absolute rounded-full" style={{ width: size, height: size, left, top, background: `radial-gradient(circle, ${c}, transparent 70%)`, willChange: lite ? undefined : 'transform, opacity', animation: lite ? 'none' : anim }} />
       ))}
@@ -98,9 +98,6 @@ export default function Galaxy({ calm = false, scene = 'galaxy' }: { calm?: bool
       {sparkles.map(([left, size, dur, delay], i) => (
         <span key={i} className="hz-anim absolute bottom-[-40px]" style={{ left, fontSize: size, color: '#f2ca50', textShadow: '0 0 12px rgba(242,202,80,0.6)', animation: `hz-rise ${dur}s linear ${delay}s infinite`, opacity: 0 }}>✦</span>
       ))}
-      {calm && !lite && (scene === 'marble' || scene === 'silk') && (
-        <div aria-hidden className="hz-anim absolute inset-y-0 left-0 w-full" style={{ background: scene === 'marble' ? 'linear-gradient(100deg, transparent 38%, rgba(255,222,140,0.10) 50%, transparent 62%)' : 'linear-gradient(100deg, transparent 38%, rgba(255,170,160,0.12) 50%, transparent 62%)', willChange: 'transform', animation: 'hz-sheen 16s ease-in-out infinite alternate' }} />
-      )}
       {calm && <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.10), rgba(0,0,0,0.18) 55%, rgba(0,0,0,0.5))' }} />}
     </div>
   );

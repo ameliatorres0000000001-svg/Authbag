@@ -13,7 +13,7 @@ import { ConditionHome } from './Condition.tsx';
 import { SHOW_LEADS, SHOW_MARKET } from '../features.ts';
 import TrendShowcase from '../TrendShowcase.tsx';
 import Galaxy from '../Galaxy.tsx';
-import { SCENES, SCENE_PIC, useHomeScene, useHomeLayout } from '../homeTheme.ts';
+import { useHomeScene, useHomeLayout } from '../homeTheme.ts';
 import Icon from '../Icon.tsx';
 
 export interface StudioModel {
@@ -101,16 +101,6 @@ export default function Dashboard() {
           </button>
           {pickOpen && (
             <div className="relative mt-3 border-t border-gold/20 pt-3">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{t('bg.title')}</div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {SCENES.map((k) => (
-                  <button key={k} type="button" onClick={() => { setScene(k); setPickOpen(false); }} aria-pressed={scene === k}
-                    className={`overflow-hidden rounded-xl border-2 text-center ${scene === k ? 'border-gold' : 'border-transparent'}`}>
-                    <span className="block h-16 bg-cover bg-center" style={{ backgroundImage: `url(${SCENE_PIC[k]})` }} />
-                    <span className="block bg-black/40 py-1 text-[11px] text-white">{t(`bg.${k}`)}</span>
-                  </button>
-                ))}
-              </div>
               <div className="mb-2 mt-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{t('lay.title')}</div>
               <div className="grid grid-cols-2 gap-2">
                 {(['classic', 'bento'] as const).map((k) => (
@@ -136,15 +126,6 @@ export default function Dashboard() {
             </header></Banner>
             {pickOpen && (
               <div className="rounded-2xl border border-gold/25 bg-surface-card p-3">
-                <div className="grid grid-cols-3 gap-1.5">
-                  {SCENES.map((k) => (
-                    <button key={k} type="button" onClick={() => { setScene(k); setPickOpen(false); }} aria-pressed={scene === k}
-                      className={`overflow-hidden rounded-xl border-2 text-center ${scene === k ? 'border-gold' : 'border-transparent'}`}>
-                      <span className="block h-14 bg-cover bg-center" style={{ backgroundImage: `url(${SCENE_PIC[k]})` }} />
-                      <span className="block bg-black/40 py-1 text-[10px] text-white">{t(`bg.${k}`)}</span>
-                    </button>
-                  ))}
-                </div>
                 <div className="mb-2 mt-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{t('lay.title')}</div>
                 <div className="grid grid-cols-2 gap-2">
                   {(['classic', 'bento'] as const).map((k) => (
