@@ -37,6 +37,7 @@ import Trends from './pages/Trends.tsx';
 import { SHOW_MARKET } from './features.ts';
 import Translate from './pages/Translate.tsx';
 import Mentor from './pages/Mentor.tsx';
+import Condition from './pages/Condition.tsx';
 import Restore from './pages/Restore.tsx';
 import RestoreLesson from './pages/RestoreLesson.tsx';
 import Paint from './pages/Paint.tsx';
@@ -172,6 +173,7 @@ export default function App() {
             <Route path="/admin" element={<AdminPanel />} />
             <Route path="/translate" element={<Translate />} />
             <Route path="/mentor" element={<Mentor />} />
+            <Route path="/condition" element={<Condition />} />
             <Route path="/learn" element={<Learn />} />
             <Route path="/datecode" element={<DateCodes />} />
             <Route path="/check" element={<Check />} />

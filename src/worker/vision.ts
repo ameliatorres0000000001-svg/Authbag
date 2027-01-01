@@ -1360,6 +1360,7 @@ const TUBE_KINDS = ['leather_paint', 'edge_paint', 'dye', 'finisher', 'preparer'
  * for using it on the chosen leather. Unreadable label → nulls, low confidence.
  */
 import { parseCodeRead, type CodeRead } from '../shared/codeRead.ts';
+import { parseAreas, type AreaRead } from '../shared/condition.ts';
 export async function readPaintTube(env: Env, image: VisionImage, x: { lang: OutLang; surface: string | null; products: string[]; skills: string }): Promise<PaintTube> {
   const text = await callVision(env,
     'You read paint tubes and bottles for a bag-repainting workshop. From the photo, copy the label EXACTLY as printed: brand (e.g. "ST Professional Acrylic", "Sakura Acrylic Color", "Angelus"), the colour code (e.g. "#107", "100-1"), the colour name (e.g. "Sap Green (Transparent)", "Unbleached Titanium"), and the volume in ml. ' +
@@ -1385,6 +1386,18 @@ export async function readPaintTube(env: Env, image: VisionImage, x: { lang: Out
   };
 }
 
+
+/** Wear per area of a bag from photos (condition only). The grade is computed in code (`computeCondition`); notes never judge authenticity. */
+export async function readCondition(env: Env, images: VisionImage[], lang: OutLang): Promise<AreaRead[]> {
+  const text = await callVision(env,
+    'You inspect the physical CONDITION (wear) of a used bag for a second-hand seller, from the photos. Areas: corners, edges (edge paint / piping), handles (handles and straps), hardware (metal parts, zip, clasps), surface (leather or fabric body: scratches, stains, cracks, peeling), lining (inside), base (bottom). ' +
+    'For each area that is clearly visible in at least one photo give wear: 0 = like new, 1 = light wear, 2 = moderate wear (visible scuffs, rubbed edges, dullness), 3 = heavy wear or damage (cracks, peeling, tears, deep stains, broken parts). ' +
+    'If an area is not visible or too unclear, use wear null: never assume it is good. Describe only what you can see, judge wear only. ' + NO_VERDICT + ' Never mention price or value. ' +
+    `Write each "note" in ${LANG_NAME[lang]}, one short line naming what you see (e.g. "edge paint rubbed at the bottom corners"). ` +
+    'Reply with JSON only: {"areas":[{"area":"corners","wear":0|1|2|3|null,"note":"…"}, …one entry per area above…]}.',
+    images, 'Assess the wear of each area from these photos.', 1200, 'low');
+  return parseAreas(parseObj(text)).map((a) => ({ ...a, note: noVerdictKm(noVerdict(a.note)).slice(0, 160) }));
+}
 
 /** OCR only: copy the date code / serial characters printed in the photo. No meaning, no verdict (decoding is done by the tables). */
 export async function readCodeFromPhoto(env: Env, image: VisionImage): Promise<CodeRead> {

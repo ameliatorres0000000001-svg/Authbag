@@ -9,6 +9,7 @@ import { LeadsHome } from '../Leads.tsx';
 import { ChatHome } from '../LineInbox.tsx';
 import { TranslateHome } from './Translate.tsx';
 import { MentorHome } from './Mentor.tsx';
+import { ConditionHome } from './Condition.tsx';
 import { SHOW_LEADS, SHOW_MARKET } from '../features.ts';
 import TrendShowcase from '../TrendShowcase.tsx';
 import Galaxy from '../Galaxy.tsx';
@@ -181,6 +182,7 @@ export default function Dashboard() {
         <ChatHome />
         <TranslateHome />
         <MentorHome />
+        <ConditionHome />
 
         {/* only what has no tab at the bottom */}
         {!bento && <section aria-labelledby="tools-h" className="space-y-2">
