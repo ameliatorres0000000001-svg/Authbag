@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { createGate, type GateHint } from '../shared/autocapture.ts';
+import { createGate, photoIssues, type GateHint, type PhotoIssue } from '../shared/autocapture.ts';
 
 interface Props {
   onCapture: (file: File) => void; locale: 'km' | 'en'; disabled?: boolean;
@@ -26,7 +26,33 @@ const L = {
   use: { km: 'ប្រើរូបនេះ ✓', en: 'Use this photo ✓' },
   tapFocus: { km: 'ចុចលើរូប ដើម្បី focus', en: 'Tap the picture to focus' },
   torch: { km: 'ភ្លើង', en: 'Torch' },
+  checking: { km: 'កំពុងពិនិត្យគុណភាពរូប…', en: 'Checking photo quality…' },
+  good: { km: 'រូបច្បាស់ល្អ', en: 'Photo looks clear' },
+  fix: { km: 'រូបនេះអាចធ្វើឱ្យ AI មិនអាចសន្និដ្ឋាន។ ណែនាំថតម្តងទៀត៖', en: 'The AI may not be able to read this photo. Retake suggested:' },
+  useAnyway: { km: 'ប្រើក៏ដោយ', en: 'Use anyway' },
 };
+const ISSUE: Record<PhotoIssue, { km: string; en: string }> = {
+  blurry: { km: 'ព្រិល — ចុចលើរូបដើម្បី focus ហើយកាន់ឱ្យនឹង', en: 'Blurry — tap to focus and hold steady' },
+  too_dark: { km: 'ងងឹតពេក — បន្ថែមពន្លឺ ឬបើកភ្លើង', en: 'Too dark — add light or use the torch' },
+  too_bright: { km: 'ភ្លឺពេក — ចៀសពន្លឺខ្លាំងផ្ទាល់', en: 'Too bright — avoid strong direct light' },
+  glare: { km: 'មានពន្លឺឆ្លុះ — ដូរមុំ ឱ្យគ្មានចំណុចស ឆ្លុះលើរូបសញ្ញា', en: 'Glare spots — change the angle so the mark is not washed out' },
+};
+/** Sharpness, light and glare of a finished photo, measured on its centre (same scale as the live check). */
+async function measure(file: File): Promise<{ sharpness: number; brightness: number; glare: number } | null> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const c = document.createElement('canvas'); c.width = A; c.height = A;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    const side = Math.round(Math.min(bmp.width, bmp.height) * 0.6);
+    ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, A, A);
+    bmp.close?.();
+    const px = ctx.getImageData(0, 0, A, A).data; const g = new Float32Array(A * A); let sum = 0, hot = 0;
+    for (let i = 0; i < g.length; i++) { g[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]; sum += g[i]; if (g[i] >= 250) hot++; }
+    let ls = 0, lq = 0, n = 0;
+    for (let y = 1; y < A - 1; y++) for (let x = 1; x < A - 1; x++) { const i = y * A + x; const lap = g[i - 1] + g[i + 1] + g[i - A] + g[i + A] - 4 * g[i]; ls += lap; lq += lap * lap; n++; }
+    return { sharpness: lq / n - (ls / n) ** 2, brightness: sum / g.length, glare: hot / g.length };
+  } catch { return null; }
+}
 const A = 192; // analysis size (px) of the centre area
 const AIM_MS = 3000; // with auto capture on, give the person time to find the spot first
 
@@ -49,6 +75,7 @@ export default function CameraCapture({ onCapture, locale, disabled, example }: 
   const [torch, setTorch] = useState<boolean | null>(null); // null = not supported
   const [shot, setShot] = useState<{ file: File; url: string } | null>(null);
   const [aiming, setAiming] = useState(false);
+  const [issues, setIssues] = useState<PhotoIssue[] | null>(null); // null = still checking
   const l = (k: keyof typeof L) => L[k][locale];
 
   const stop = useCallback(() => { streamRef.current?.getTracks().forEach((t) => t.stop()); streamRef.current = null; setOn(false); setTorch(null); }, []);
@@ -103,10 +130,17 @@ export default function CameraCapture({ onCapture, locale, disabled, example }: 
     return new Promise((res) => c.toBlob((b) => res(b ? new File([b], 'scan.jpg', { type: 'image/jpeg' }) : null), 'image/jpeg', 0.92));
   }, []);
 
+  // every photo (taken or chosen from the gallery) is checked before it is kept
+  const review = useCallback(async (f: File) => {
+    setIssues(null);
+    setShot({ file: f, url: URL.createObjectURL(f) });
+    const m = await measure(f);
+    setIssues(m ? photoIssues(m) : []);
+  }, []);
   const take = useCallback(async () => {
     const f = await grab(); if (!f) return;
-    setShot({ file: f, url: URL.createObjectURL(f) });
-  }, [grab]);
+    review(f);
+  }, [grab, review]);
 
   useEffect(() => {
     if (!on || disabled || shot) return;
@@ -137,25 +171,30 @@ export default function CameraCapture({ onCapture, locale, disabled, example }: 
     aimUntil.current = performance.now() + AIM_MS; gate.current.reset();
   };
 
+  // check the photo before keeping it: named problems + retake, never a block (the person can still use it)
+  if (shot) return (
+    <div className="space-y-2">
+      <div className="overflow-hidden rounded-2xl bg-black"><img src={shot.url} alt="" className="mx-auto max-h-[60vh] w-auto" /></div>
+      <div aria-live="polite" className={`rounded-xl p-3 text-sm ${issues === null ? 'bg-surface-low text-muted' : issues.length ? 'bg-review/10 text-review' : 'bg-verified/10 text-verified'}`}>
+        {issues === null ? l('checking') : issues.length ? (
+          <><div className="font-semibold">⚠ {l('fix')}</div><ul className="mt-1 space-y-0.5 text-xs">{issues.map((x) => <li key={x}>• {ISSUE[x][locale]}</li>)}</ul></>
+        ) : <span className="font-semibold">✓ {l('good')}</span>}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className={issues?.length ? 'btn-primary !py-3' : 'btn-ghost !py-3'} onClick={() => setShot(null)}>↺ {l('retake')}</button>
+        <button type="button" className={issues?.length ? 'btn-ghost !py-3' : 'btn-primary !py-3'} onClick={confirm}>{issues?.length ? l('useAnyway') : l('use')}</button>
+      </div>
+    </div>
+  );
+
   if (!on) return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className="btn-primary !py-3" onClick={start} disabled={disabled}>📷 {l('open')}</button>
         <label className="btn-ghost flex cursor-pointer items-center justify-center !py-3">🖼️ {l('choose')}
-          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onCapture(f); }} /></label>
+          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) review(f); }} /></label>
       </div>
       {err && <p className="text-xs text-counterfeit">{err}</p>}
-    </div>
-  );
-
-  // check the photo before keeping it
-  if (shot) return (
-    <div className="space-y-2">
-      <div className="overflow-hidden rounded-2xl bg-black"><img src={shot.url} alt="" className="mx-auto max-h-[60vh] w-auto" /></div>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn-ghost !py-3" onClick={() => setShot(null)}>↺ {l('retake')}</button>
-        <button type="button" className="btn-primary !py-3" onClick={confirm}>{l('use')}</button>
-      </div>
     </div>
   );
 
@@ -199,7 +238,7 @@ export default function CameraCapture({ onCapture, locale, disabled, example }: 
           <span className="h-14 w-14 rounded-full bg-charcoal" />
         </button>
         <label className="flex cursor-pointer items-center gap-1 text-xs underline">🖼️ {l('choose')}
-          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onCapture(f); }} /></label>
+          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) review(f); }} /></label>
       </div>
       {err && <p className="text-xs text-counterfeit">{err}</p>}
     </div>
