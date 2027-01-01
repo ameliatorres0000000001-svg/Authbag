@@ -40,9 +40,8 @@ const Svg = ({ d, className = 'h-5 w-5' }: { d: string; className?: string }) =>
 function Banner({ children, tall = false, className = '' }: { children: React.ReactNode; tall?: boolean; className?: string }) {
   return (
     <div className={`hz-rise-in relative overflow-hidden rounded-3xl border border-gold/35 shadow-[0_18px_50px_-26px_rgb(var(--c-gold)/0.40)] ${className}`} style={{ minHeight: tall ? 210 : 132 }}>
-      <img src="/galaxy/cosmos.webp" alt="" aria-hidden className="hz-anim hz-banner-pic absolute left-1/2 top-1/2 max-w-none" width={900} height={900}
-        style={{ width: 'max(140%, 560px)' }} />
-      <div aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0.55) 70%, rgba(6,11,22,0.92))' }} />
+      <div aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(90% 120% at 85% 0%, rgb(var(--c-gold) / 0.22), transparent 60%), #000' }} />
+      <div aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,0.35))' }} />
       <div className="relative text-white">{children}</div>
     </div>
   );
