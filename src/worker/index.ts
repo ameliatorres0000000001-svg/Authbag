@@ -2235,6 +2235,19 @@ app.get('/api/admin/ai/coverage', need(STAFF), async (c) => {
 });
 
 /** Setup checklist for the owner: what is ready and what is still empty. Only counts and yes/no flags; never a secret value. */
+/** "What to do today": only real counts of things waiting for a person. No text of any message; nothing is invented. */
+app.get('/api/admin/todo', need(STAFF), async (c) => {
+  const n = async (sql: string) => (await c.env.DB.prepare(sql).first<{ n: number }>().catch(() => null))?.n ?? 0;
+  const [verify, morePhotos, chats, fbDraft, fbFailed] = await Promise.all([
+    n(`SELECT COUNT(*) AS n FROM verify_requests WHERE status IN ('submitted','in_review') AND expert_outcome IS NULL`),
+    n(`SELECT COUNT(*) AS n FROM verify_requests WHERE status = 'more_photos'`),
+    n(`SELECT COUNT(*) AS n FROM line_contacts WHERE role = 'customer' AND needs_staff = 1 AND COALESCE(status, 'open') = 'open'`),
+    n(`SELECT COUNT(*) AS n FROM fb_posts WHERE status = 'draft'`),
+    n(`SELECT COUNT(*) AS n FROM fb_posts WHERE status = 'failed'`),
+  ]);
+  return c.json({ verify, morePhotos, chats, fbDraft, fbFailed });
+});
+
 app.get('/api/admin/setup', need(ADMINS), async (c) => {
   const n = async (sql: string) => (await c.env.DB.prepare(sql).first<{ n: number }>().catch(() => null))?.n ?? 0;
   const [models, refs, points, experts, answered, staff, skills] = await Promise.all([

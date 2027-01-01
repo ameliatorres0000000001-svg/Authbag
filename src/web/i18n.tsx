@@ -1577,6 +1577,7 @@ const D: Record<string, { km: string; en: string }> = {
   'vr.checklist': { km: 'រូបសំខាន់ៗសម្រាប់ AI វិភាគ', en: 'Key photos for the AI' },
   'vr.done': { km: 'រួចហើយ', en: 'Done' },
   'vr.takeNow': { km: 'ត្រូវថត', en: 'Take it' },
+<<<<<<< HEAD
   'dc.readBtn': { km: 'អានលេខកូដពីរូបថត', en: 'Read the code from a photo' },
   'dc.reading': { km: 'កំពុងអាន…', en: 'Reading…' },
   'dc.readOk': { km: 'AI បានចម្លងអក្សរពីរូប។ សូមប្រៀបធៀបជាមួយកាបូបមុនជឿ។ AI គ្រាន់តែអាន មិនប្រាប់ថាពិតឬក្លែងទេ។', en: 'The AI copied the characters from the photo. Compare with the bag before trusting it. It only reads: it does not say genuine or fake.' },
@@ -1614,6 +1615,15 @@ const D: Record<string, { km: string; en: string }> = {
   'cg.w.1': { km: 'ប្រើតិច', en: 'Light wear' },
   'cg.w.2': { km: 'ប្រើមធ្យម', en: 'Moderate wear' },
   'cg.w.3': { km: 'ប្រើខ្លាំង/ខូច', en: 'Heavy wear / damage' },
+=======
+  'td.title': { km: 'ថ្ងៃនេះត្រូវធ្វើអ្វី', en: 'What to do today' },
+  'td.none': { km: 'គ្មានអ្វីត្រូវរង់ចាំទេ។', en: 'Nothing is waiting.' },
+  'td.chats': { km: 'អតិថិជនរង់ចាំចម្លើយក្នុងការជជែក', en: 'Customers waiting for a reply in chat' },
+  'td.verify': { km: 'សំណើពិនិត្យរង់ចាំអ្នកជំនាញ', en: 'Check requests waiting for an expert' },
+  'td.fbFailed': { km: 'ប្រកាស Facebook បរាជ័យ', en: 'Facebook posts that failed' },
+  'td.more': { km: 'សំណើដែលរង់ចាំរូបបន្ថែមពីអតិថិជន', en: 'Requests waiting for more photos from the customer' },
+  'td.fbDraft': { km: 'ប្រកាស Facebook ជាសេចក្តីព្រាង', en: 'Facebook post drafts' },
+>>>>>>> origin/main
   'vr.needRequired': { km: 'ត្រូវការរូប ម៉ូដែល Logo និងលេខ serial យ៉ាងតិច។', en: 'Model, logo and serial-number photos are required.' },
   'vr.entrupy': { km: '+ វិញ្ញាបនបត្រផ្លូវការពី ENTRUPY', en: '+ Official certificate from ENTRUPY' },
   'vr.entrupyHelp': { km: 'សេវាបន្ថែម ចេញដោយ ENTRUPY ផ្ទាល់ មិនមែនដោយកម្មវិធីនេះ', en: 'Add-on issued by ENTRUPY itself, not by this app' },
