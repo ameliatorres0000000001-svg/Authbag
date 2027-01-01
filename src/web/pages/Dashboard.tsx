@@ -11,8 +11,10 @@ import { TranslateHome } from './Translate.tsx';
 import { MentorHome } from './Mentor.tsx';
 import { SHOW_LEADS, SHOW_MARKET } from '../features.ts';
 import TrendShowcase from '../TrendShowcase.tsx';
+import Poster2027 from '../Poster2027.tsx';
+import HoloFall from '../HoloFall.tsx';
 import Galaxy from '../Galaxy.tsx';
-import { SCENES, SCENE_PIC, useHomeScene, useHomeLayout } from '../homeTheme.ts';
+import { useHomeScene, useHomeLayout } from '../homeTheme.ts';
 import Icon from '../Icon.tsx';
 
 export interface StudioModel {
@@ -40,8 +42,7 @@ const Svg = ({ d, className = 'h-5 w-5' }: { d: string; className?: string }) =>
 function Banner({ children, tall = false, className = '' }: { children: React.ReactNode; tall?: boolean; className?: string }) {
   return (
     <div className={`hz-rise-in relative overflow-hidden rounded-3xl border border-gold/35 shadow-[0_18px_50px_-26px_rgb(var(--c-gold)/0.40)] ${className}`} style={{ minHeight: tall ? 210 : 132 }}>
-      <img src="/galaxy/cosmos.webp" alt="" aria-hidden className="hz-anim hz-banner-pic absolute left-1/2 top-1/2 max-w-none" width={900} height={900}
-        style={{ width: 'max(140%, 560px)' }} />
+      <div aria-hidden className="absolute inset-0 bg-black"><HoloFall lite /></div>
       <div aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0.55) 70%, rgba(6,11,22,0.92))' }} />
       <div className="relative text-white">{children}</div>
     </div>
@@ -100,16 +101,6 @@ export default function Dashboard() {
           </button>
           {pickOpen && (
             <div className="relative mt-3 border-t border-gold/20 pt-3">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{t('bg.title')}</div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {SCENES.map((k) => (
-                  <button key={k} type="button" onClick={() => { setScene(k); setPickOpen(false); }} aria-pressed={scene === k}
-                    className={`overflow-hidden rounded-xl border-2 text-center ${scene === k ? 'border-gold' : 'border-transparent'}`}>
-                    <span className="block h-16 bg-cover bg-center" style={{ backgroundImage: `url(${SCENE_PIC[k]})` }} />
-                    <span className="block bg-black/40 py-1 text-[11px] text-white">{t(`bg.${k}`)}</span>
-                  </button>
-                ))}
-              </div>
               <div className="mb-2 mt-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{t('lay.title')}</div>
               <div className="grid grid-cols-2 gap-2">
                 {(['classic', 'bento'] as const).map((k) => (
@@ -120,6 +111,7 @@ export default function Dashboard() {
             </div>
           )}
         </header></Banner>
+        <Poster2027 />
         </>)}
         {bento && (
           <>
@@ -133,17 +125,9 @@ export default function Dashboard() {
               <button type="button" aria-label={t('bg.title')} aria-expanded={pickOpen} onClick={() => setPickOpen((v) => !v)}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-black/25 text-gold backdrop-blur"><Icon name="palette" size={16} /></button>
             </header></Banner>
+        <Poster2027 />
             {pickOpen && (
               <div className="rounded-2xl border border-gold/25 bg-surface-card p-3">
-                <div className="grid grid-cols-3 gap-1.5">
-                  {SCENES.map((k) => (
-                    <button key={k} type="button" onClick={() => { setScene(k); setPickOpen(false); }} aria-pressed={scene === k}
-                      className={`overflow-hidden rounded-xl border-2 text-center ${scene === k ? 'border-gold' : 'border-transparent'}`}>
-                      <span className="block h-14 bg-cover bg-center" style={{ backgroundImage: `url(${SCENE_PIC[k]})` }} />
-                      <span className="block bg-black/40 py-1 text-[10px] text-white">{t(`bg.${k}`)}</span>
-                    </button>
-                  ))}
-                </div>
                 <div className="mb-2 mt-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{t('lay.title')}</div>
                 <div className="grid grid-cols-2 gap-2">
                   {(['classic', 'bento'] as const).map((k) => (

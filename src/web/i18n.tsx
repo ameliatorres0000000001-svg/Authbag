@@ -1577,6 +1577,8 @@ const D: Record<string, { km: string; en: string }> = {
   'vr.checklist': { km: 'រូបសំខាន់ៗសម្រាប់ AI វិភាគ', en: 'Key photos for the AI' },
   'vr.done': { km: 'រួចហើយ', en: 'Done' },
   'vr.takeNow': { km: 'ត្រូវថត', en: 'Take it' },
+  'poster.title': { km: 'សួស្តីឆ្នាំថ្មី ២០២៧', en: 'Happy New Year 2027' },
+  'poster.sub': { km: 'ពិនិត្យកាបូបឱ្យបានច្បាស់ជាងមុន ជាមួយ AI ពីរូបថត', en: 'Check bags more clearly with AI from photos' },
   'vr.needRequired': { km: 'ត្រូវការរូប ម៉ូដែល Logo និងលេខ serial យ៉ាងតិច។', en: 'Model, logo and serial-number photos are required.' },
   'vr.entrupy': { km: '+ វិញ្ញាបនបត្រផ្លូវការពី ENTRUPY', en: '+ Official certificate from ENTRUPY' },
   'vr.entrupyHelp': { km: 'សេវាបន្ថែម ចេញដោយ ENTRUPY ផ្ទាល់ មិនមែនដោយកម្មវិធីនេះ', en: 'Add-on issued by ENTRUPY itself, not by this app' },
