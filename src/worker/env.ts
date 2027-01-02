@@ -23,6 +23,8 @@ export interface Env {
   /** Optional override of the main AI provider: "anthropic", "bedrock", "openai" or "gemini" (otherwise chosen from the keys set). */
   AI_PROVIDER?: string;
   GEMINI_API_KEY?: string;
+  /** Optional Google Cloud Translation key (secret via `wrangler secret put GOOGLE_TRANSLATE_KEY`): text translation uses it first, the AI is the fallback */
+  GOOGLE_TRANSLATE_KEY?: string;
   AI_MODEL?: string;
   /** Model for the photo check (default: the provider's normal model, cheaper than the drawing-points model) */
   AI_REVIEW_MODEL?: string;

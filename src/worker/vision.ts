@@ -1491,7 +1491,28 @@ const TR_STYLE: Record<TrLang, string> = {
  * Uses the provider's normal (main) model, not the cheap chat model: accuracy first. With `check`, the result is also
  * translated back into the source language so the person can see whether the meaning survived.
  */
+
+/** Google Cloud Translation (Basic). Returns null when the key is not set or Google fails, so the AI path takes over. */
+async function googleTranslate(env: Env, text: string, to: TrLang, from: TrLang | null): Promise<{ text: string; from: TrLang | 'other' } | null> {
+  const key = cleanKey(env.GOOGLE_TRANSLATE_KEY);
+  if (!key) return null;
+  try {
+    const r = await fetch(GT_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(gtBody(text, to, from)), signal: AbortSignal.timeout(15000) });
+    if (!r.ok) { console.error('google translate http', r.status); return null; }
+    const p = parseGt(await r.json());
+    if (!p) return null;
+    const det = (p.detected ?? '').split('-')[0];
+    return { text: p.text.slice(0, 6000), from: from ?? ((TR_LANGS as string[]).includes(det) ? (det as TrLang) : 'other') };
+  } catch (e) { console.error('google translate failed:', (e as Error).message); return null; }
+}
+
 export async function translateText(env: Env, x: { text: string; to: TrLang; from?: TrLang | null; check?: boolean }): Promise<{ from: TrLang | 'other'; text: string; back: string | null }> {
+  const g = await googleTranslate(env, x.text.slice(0, 4000), x.to, x.from ?? null);
+  if (g) {
+    let back: string | null = null;
+    if (x.check && g.from !== 'other' && g.from !== x.to) back = (await googleTranslate(env, g.text, g.from, x.to))?.text ?? null;
+    return { from: g.from, text: g.text, back };
+  }
   const src = x.from ? TR_NAME[x.from] : 'Khmer, English, Thai, Malay or Indonesian (detect which)';
   const out = await callVision(env,
     'You are a professional human translator for Khmer, English, Thai, Malay and Indonesian, used by a second-hand designer-bag business. ' + TRANSLATE_RULES +

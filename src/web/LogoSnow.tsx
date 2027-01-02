@@ -10,7 +10,7 @@ export default function LogoSnow({ lite }: { lite: boolean }) {
     const r = () => ((x = (x * 9301 + 49297) % 233280) / 233280);
     return Array.from({ length: lite ? 8 : 18 }, () => ({
       left: Math.round(r() * 96), size: 12 + Math.round(r() * 20), dur: 18 + Math.round(r() * 20),
-      delay: -Math.round(r() * 38), sway: (r() < 0.5 ? -1 : 1) * (12 + Math.round(r() * 28)), op: 0.14 + r() * 0.2, spin: r() < 0.5 ? -1 : 1,
+      delay: -Math.round(r() * 38), sway: (r() < 0.5 ? -1 : 1) * (12 + Math.round(r() * 28)), op: 0.22 + r() * 0.3, spin: r() < 0.5 ? -1 : 1,
     }));
   }, [lite]);
   return (
