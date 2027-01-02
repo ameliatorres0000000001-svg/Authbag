@@ -75,38 +75,43 @@ export default function DateCodeDecoder({ brandId: fixedBrand, bare }: { brandId
               const periodDigits = segs?.filter((s) => s.role === 'period').map((s) => s.text) ?? [];
               const yearDigits = segs?.filter((s) => s.role === 'year').map((s) => s.text) ?? [];
               return (
-                <div key={c.formatId} className={c.yearInFormatRange ? '' : 'opacity-60'}>
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] text-muted">{c.formatName}</span>
+                <div key={c.formatId} className={`space-y-3 rounded-2xl border border-hairline bg-surface-card p-4 ${c.yearInFormatRange ? '' : 'opacity-70'}`}>
+                  {/* 1. the answer in one plain sentence */}
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted">{t('dc.sumTitle')}</div>
+                    <div className="mt-1 font-serif text-2xl leading-snug">
+                      {t('dc.madeOn')} {c.periodUnit === 'month' ? `${t('dc.month')} ` : ''}<b>{c.period}</b> · {t('dc.year')} <b>{c.year}</b>
+                    </div>
+                    <div className="mt-0.5 text-sm text-muted">{c.country ? `${t('dc.madeIn')} ${c.country}` : t('dc.unknownFactory')} ({t('dc.factory')} {c.factory})</div>
+                  </div>
+                  {/* 2. warnings first, in words */}
+                  <div className="flex flex-wrap gap-2">
                     {c.formatStatus !== 'approved' && <Badge tone="warn">{t('dc.draft')}</Badge>}
-                    {!c.yearInFormatRange && <Badge>{t('dc.outOfRange')}</Badge>}
+                    {!c.yearInFormatRange && <Badge tone="warn">{t('dc.outOfRange')}</Badge>}
                     {!c.periodValid && <Badge tone="bad">{c.periodUnit === 'month' ? t('dc.badMonth') : t('dc.badWeek')}</Badge>}
                   </div>
+                  {c.formatStatus !== 'approved' && <p className="rounded-xl bg-review/10 p-2.5 text-xs leading-snug text-review">⚠ {t('dc.draftWarn')}</p>}
+                  {/* 3. the code, each part with its meaning written under it (word, not only colour) */}
                   {segs && (
-                    <div className="mb-3 flex flex-wrap gap-1.5">
-                      {segs.map((s, i) => (
-                        <span key={i} className={`rounded border px-2.5 py-1.5 font-mono text-2xl font-semibold ${ROLE_STYLE[s.role]}`}>{s.text}</span>
-                      ))}
+                    <div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {segs.map((s, i) => (
+                          <span key={i} className={`rounded-lg border px-2.5 py-1.5 font-mono text-2xl font-semibold ${ROLE_STYLE[s.role]}`}>{s.text}</span>
+                        ))}
+                      </div>
+                      <ul className="mt-2 grid gap-1 text-sm">
+                        <li className="flex items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-sm border border-gold bg-gold-light" aria-hidden />{t('dc.factory')}: <b className="font-mono">{c.factory}</b></li>
+                        <li className="flex items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-sm border border-telemetry bg-telemetry-bg" aria-hidden />{periodName(c.periodUnit)}: <b className="font-mono">{periodDigits.join(' + ')}</b> → {c.period}</li>
+                        <li className="flex items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-sm border border-verified bg-verified-bg" aria-hidden />{t('dc.year')}: <b className="font-mono">{yearDigits.join(' + ')}</b> → {c.year}</li>
+                      </ul>
                     </div>
                   )}
-                  <dl className="grid gap-2 text-sm sm:grid-cols-3">
-                    <div className="rounded border-l-4 border-gold bg-surface-low px-3 py-2">
-                      <dt className="label">{t('dc.factory')} · {c.factory}</dt>
-                      <dd className="font-semibold">{c.country ? `${t('dc.madeIn')} ${c.country}` : t('dc.unknownFactory')}</dd>
-                    </div>
-                    <div className="rounded border-l-4 border-telemetry bg-surface-low px-3 py-2">
-                      <dt className="label">{periodName(c.periodUnit)} · {periodDigits.join(' + ')}</dt>
-                      <dd className="font-semibold">{c.period}</dd>
-                    </div>
-                    <div className="rounded border-l-4 border-verified bg-surface-low px-3 py-2">
-                      <dt className="label">{t('dc.year')} · {yearDigits.join(' + ')}</dt>
-                      <dd className="font-semibold">{c.year}</dd>
-                    </div>
-                  </dl>
+                  <div className="text-[11px] text-muted">{t('dc.format')}: <span className="font-mono">{c.formatName}</span></div>
                 </div>
               );
             })}
           </div>
+          {result && result.length > 0 && <p className="mt-3 rounded-xl border border-hairline p-3 text-xs leading-snug text-muted">{t('dc.notProof')}</p>}
           {!bare && <p className="mt-4 text-xs text-muted">{t('dc.tip')}</p>}
           {!bare && <div className="mt-3"><DateCodeGuide /></div>}
         </>

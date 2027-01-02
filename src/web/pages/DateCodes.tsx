@@ -67,22 +67,23 @@ export default function DateCodes() {
                     {g.status !== 'approved' && <Badge tone="warn">{t('dc.draftShort')}</Badge>}
                   </div>
                 </div>
+                {g.status !== 'approved' && <p className="rounded-xl bg-review/10 p-2.5 text-xs leading-snug text-review">⚠ {t('dc.draftWarn')}</p>}
                 {g.example && (
-                  <div>
-                    <div className="label">{t('dcp.example')}</div>
-                    <div className="inline-block rounded border border-strong bg-surface-low px-3 py-1.5 font-mono text-xl tracking-widest">{g.example}</div>
-                  </div>
+                  <section className="rounded-2xl border border-hairline p-3">
+                    <h3 className="text-sm font-semibold">🔤 {t('dcp.example')}</h3>
+                    <div className="mt-2 inline-block rounded-xl border border-gold bg-surface-low px-4 py-2 font-mono text-2xl tracking-[0.2em]">{g.example}</div>
+                  </section>
                 )}
                 {(g.where_km || g.where_en) && (
-                  <div>
-                    <div className="label">{t('dcp.where')}</div>
-                    <p className="text-sm leading-relaxed">{locale === 'km' ? g.where_km : g.where_en}</p>
-                  </div>
+                  <section className="rounded-2xl border border-hairline p-3">
+                    <h3 className="text-sm font-semibold">📍 {t('dcp.where')}</h3>
+                    <p className="mt-1.5 text-[15px] leading-relaxed">{locale === 'km' ? g.where_km : g.where_en}</p>
+                  </section>
                 )}
-                <div>
-                  <div className="label">{t('dcp.howToRead')}</div>
-                  <p className="whitespace-pre-line text-[15px] leading-relaxed">{locale === 'km' ? g.body_km : g.body_en}</p>
-                </div>
+                <section className="rounded-2xl border border-hairline p-3">
+                  <h3 className="text-sm font-semibold">📖 {t('dcp.howToRead')}</h3>
+                  <p className="mt-1.5 whitespace-pre-line text-[15px] leading-loose">{locale === 'km' ? g.body_km : g.body_en}</p>
+                </section>
                 {g.sources.length > 0 && (
                   <div>
                     <div className="label">{t('dcp.sources')}</div>
