@@ -99,7 +99,9 @@
  * Home screen over the scene picture (dark theme only): flat near-black cards with a hairline, no gold rim, no blur.
  * The light theme keeps its plain white cards.
  */
-[data-theme='light'] .galaxy-calm { display: none; }
+/* light theme: no black sky, but the logo snow stays (paper colour behind it) */
+[data-theme='light'] .galaxy-calm { background: rgb(var(--c-surface)) !important; }
+[data-theme='light'] .galaxy-calm [data-snow] { background: transparent !important; }
 :root:not([data-theme='light']) .home-glass .bg-surface-card,
 :root:not([data-theme='light']) .home-glass .from-surface-card {
   /* mirror glass over the black sky: almost clear so the falling logos show through, a bright rim and a soft reflection on top */
